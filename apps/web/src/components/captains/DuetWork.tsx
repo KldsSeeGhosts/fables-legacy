@@ -41,11 +41,28 @@ export function DuetWork({ parent }: { parent: ScopedThreadRef }) {
               <T>No delegated work yet.</T>
             </p>
           ) : null}
-          <WorkSection title={gt`Needs you`} rows={sections.needsYou} parent={parent} decisions />
-          <WorkSection title={gt`Working`} rows={sections.working} parent={parent} />
-          <WorkSection title={gt`Ready to review`} rows={sections.review} parent={parent} review />
-          <WorkSection title={gt`Other open work`} rows={sections.blocked} parent={parent} />
-          <WorkSection title={gt`Recent`} rows={sections.recent} parent={parent} />
+          <WorkSection
+            title={gt`Needs you`}
+            rows={sections.needsYou}
+            all={rows}
+            parent={parent}
+            decisions
+          />
+          <WorkSection title={gt`Working`} rows={sections.working} all={rows} parent={parent} />
+          <WorkSection
+            title={gt`Ready to review`}
+            rows={sections.review}
+            all={rows}
+            parent={parent}
+            review
+          />
+          <WorkSection
+            title={gt`Other open work`}
+            rows={sections.blocked}
+            all={rows}
+            parent={parent}
+          />
+          <WorkSection title={gt`Recent`} rows={sections.recent} all={rows} parent={parent} />
         </>
       )}
       <Button variant="ghost" size="sm" onClick={() => openSoloHistory(parent)}>
@@ -58,18 +75,27 @@ export function DuetWork({ parent }: { parent: ScopedThreadRef }) {
 function WorkSection({
   title,
   rows,
+  all,
   parent,
   decisions = false,
   review = false,
 }: {
   title: string;
   rows: ReadonlyArray<CaptainAssignmentCard>;
+  all: ReadonlyArray<CaptainAssignmentCard>;
   parent: ScopedThreadRef;
   decisions?: boolean;
   review?: boolean;
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   if (rows.length === 0) return null;
+  const ownsThread = (row: CaptainAssignmentCard) =>
+    !all.some(
+      (other) =>
+        other.cardKey !== row.cardKey &&
+        other.environmentId === row.environmentId &&
+        other.threadId === row.threadId,
+    );
 
   return (
     <section aria-label={title} className="space-y-1.5">
@@ -91,7 +117,7 @@ function WorkSection({
                   belongs={(target, runId) =>
                     target.environmentId === row.environmentId &&
                     target.threadId === row.threadId &&
-                    runId === row.runId
+                    (runId === row.runId || (runId === null && ownsThread(row)))
                   }
                 />
               </div>
@@ -102,7 +128,7 @@ function WorkSection({
                   row={row}
                   parent={parent}
                   showTitle={false}
-                  includeThreadPullRequests={false}
+                  includeThreadPullRequests={ownsThread(row)}
                 />
               </div>
             ) : null}

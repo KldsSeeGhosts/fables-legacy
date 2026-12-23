@@ -286,12 +286,8 @@ export function duetWorkSections(
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
   for (const row of ordered) {
     const state = captainAssignmentState(row);
-    if (
-      row.pendingRequest !== null &&
-      row.threadId !== null &&
-      row.statusAvailable &&
-      (state === "blocked" || state === "running" || state === "destination_accepted")
-    ) {
+    // A question can outlive its run or follow a recorded result, and still waits for an answer.
+    if (row.pendingRequest !== null && row.threadId !== null && row.statusAvailable) {
       sections.needsYou.push(row);
     } else if (
       state === "source_queued" ||

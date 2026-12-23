@@ -68,25 +68,26 @@ function WorkSection({
   return (
     <Section title={title} detail={String(rows.length)}>
       <ProfileCard>
-        {rows.slice(0, limit).map((row) =>
-          row.sourceThreadId === null ? null : (
+        {rows.slice(0, limit).map((row) => {
+          if (row.sourceThreadId === null) return null;
+          const uniqueThread = !all.some(
+            (other) =>
+              other.cardKey !== row.cardKey &&
+              other.environmentId === row.environmentId &&
+              other.threadId === row.threadId,
+          );
+          return (
             <View key={row.cardKey} className="px-3 py-2">
               <DuetJobSoloRow
                 row={row}
-                includeThreadPullRequests={false}
+                // A reused thread's pull requests may belong to another task.
+                includeThreadPullRequests={uniqueThread}
                 parent={{ ...parent, threadId: row.sourceThreadId }}
-                uniqueThread={
-                  !all.some(
-                    (other) =>
-                      other.cardKey !== row.cardKey &&
-                      other.environmentId === row.environmentId &&
-                      other.threadId === row.threadId,
-                  )
-                }
+                uniqueThread={uniqueThread}
               />
             </View>
-          ),
-        )}
+          );
+        })}
         {limit < rows.length ? (
           <ProfileRow
             icon="ellipsis"

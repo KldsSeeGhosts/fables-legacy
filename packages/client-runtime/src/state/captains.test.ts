@@ -2039,6 +2039,19 @@ it("puts live exact requests and reviewable results ahead of recent work without
   const blocked = { ...waiting, cardKey: "blocked", pendingRequest: null };
   const elsewhere = { ...row, sourceThreadId: ThreadId.make("unrelated") };
   const directHandoff = { ...row, id: "peer:fixture" };
+  // A Codex question can outlive its run, and a result can be recorded before the run asks.
+  const finishedAsking = {
+    ...waiting,
+    cardKey: "finished-asking",
+    execution: "completed",
+    updatedAt: "2026-12-08T09:59:00.000Z",
+  } as const;
+  const resultAsking = {
+    ...finishedAsking,
+    cardKey: "result-asking",
+    settlement: "result_produced",
+    updatedAt: "2026-12-08T09:58:00.000Z",
+  } as const;
   const queued = {
     ...row,
     cardKey: "queued",
@@ -2061,12 +2074,14 @@ it("puts live exact requests and reviewable results ahead of recent work without
         blocked,
         offline,
         incomplete,
+        finishedAsking,
+        resultAsking,
         queued,
       ],
       { primaryThreadId, earlierThreadIds: [previous] },
     ),
   ).toEqual({
-    needsYou: [waiting],
+    needsYou: [waiting, finishedAsking, resultAsking],
     working: [queued, row],
     review: [result],
     blocked: [blocked, offline, incomplete],
