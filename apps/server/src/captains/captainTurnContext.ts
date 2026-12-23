@@ -1557,6 +1557,10 @@ export const makeReadCaptainTurnContext = Effect.gen(function* () {
             AND origin = 'app_owned'
             AND status IN ('completed', 'failed', 'cancelled', 'interrupted')
             AND json_extract(payload_json, '$.result') IS NOT NULL
+            AND (thread_id = ${threadId} OR COALESCE(completed_at, '') >= COALESCE((
+              SELECT max(created_at) FROM captain_handoffs
+              WHERE captain_id = ${captain.id} AND starts_new_job = 1
+            ), ''))
             AND (
               ${onlySinceLastTurn ? 1 : 0} = 0
               OR (
@@ -1633,7 +1637,8 @@ export const makeReadCaptainTurnContext = Effect.gen(function* () {
       memories,
       agents: agents.content,
       notes:
-        handoff?.status === "abandoned"
+        handoff?.status === "abandoned" ||
+        (handoff?.startsNewJob === 1 && handoff.status !== "written")
           ? splitCaptainHandoffSection(notes.content).rest
           : notes.content,
       ...(fleetRoster === undefined ? {} : { fleetRoster }),

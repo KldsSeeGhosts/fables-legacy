@@ -2281,6 +2281,102 @@ it.effect("builds a bounded Chorus roster from local state and sends it only whe
   }),
 );
 
+it.effect("starts a fresh job without replaying the previous exchange or settled reports", () =>
+  Effect.gen(function* () {
+    const { layer } = fixture();
+    yield* Effect.gen(function* () {
+      const service = yield* CaptainService.CaptainService;
+      const store = yield* CaptainStore.CaptainStore;
+      const sql = yield* SqlClient.SqlClient;
+      const captain = yield* service.create({ ...input, reportPolicy: "context" });
+      const readContext = yield* makeReadCaptainTurnContext;
+      const read = (id: ThreadId) =>
+        readContext({
+          id,
+          lineage: { parentThreadId: null, relationshipToParent: null },
+        });
+      const at = "2026-11-24T10:00:00.000Z";
+      yield* TestClock.setTime(Date.parse(at));
+      yield* service.updateDocument({
+        captainId: captain.id,
+        name: "NOTES.md",
+        expectedRevision: 0,
+        content: [
+          "Project decision: ship the small version first.",
+          "## Handoff from the previous conversation",
+          "unrelated-exchange-stale",
+          "<!-- end captain handoff -->",
+        ].join("\n"),
+      });
+      yield* service.upsertMemory({
+        captainId: captain.id,
+        id: CaptainMemoryId.make("decision"),
+        text: "Use the shared fixture.",
+        essential: true,
+      });
+      for (const role of ["user", "assistant"]) {
+        yield* sql`
+          INSERT INTO orchestration_v2_projection_messages (
+            message_id, thread_id, role, streaming, created_at, updated_at, payload_json
+          ) VALUES (${role}, ${captain.primaryThreadId}, ${role}, 0, ${at}, ${at},
+            ${JSON.stringify({ text: `unrelated-exchange-${role}` })})
+        `;
+      }
+      const report = (id: string, completedAt: string) => sql`
+        INSERT INTO orchestration_v2_projection_subagents (
+          subagent_id, thread_id, parent_node_id, provider, origin, status,
+          completed_at, updated_at, payload_json
+        ) VALUES (${id}, ${captain.primaryThreadId}, 'node', 'codex', 'app_owned', 'completed',
+          ${completedAt}, ${completedAt}, ${JSON.stringify({ title: id, result: `result-${id}` })})
+      `;
+      yield* report("retired", "2026-11-24T09:59:59.000Z");
+      assert.include((yield* read(captain.primaryThreadId)).text, "result-retired");
+      // Leave the old generated section on disk until the operator retries.
+      yield* sql`CREATE TRIGGER pause_notes BEFORE UPDATE ON captain_documents
+        BEGIN SELECT RAISE(ABORT, 'Pause handoff write.'); END`;
+      const next = yield* service.resetConversation({
+        captainId: captain.id,
+        expectedThreadId: captain.primaryThreadId,
+        startNewJob: true,
+      });
+      assert.notEqual(next.primaryThreadId, captain.primaryThreadId);
+      assert.include(next.earlierThreadIds, captain.primaryThreadId);
+      yield* report("late", "2026-11-24T10:00:01.000Z");
+      const assertFresh = (text: string) => {
+        assert.include(text, "Project decision: ship the small version first.");
+        assert.include(text, "Use the shared fixture.");
+        assert.include(text, "result-late");
+        assert.notInclude(text, "result-retired");
+        assert.notInclude(text, "unrelated-exchange");
+      };
+      assert.equal((yield* store.readCaptainHandoff(next.primaryThreadId))?.status, "failed");
+      const fresh = yield* read(next.primaryThreadId);
+      assertFresh(fresh.text);
+      assert.equal(fresh.diagnostics?.totalBytes, Buffer.byteLength(fresh.text));
+      assert.isAtMost(Buffer.byteLength(fresh.text), DUET_CONTEXT_MAX_BYTES);
+      yield* sql`DROP TRIGGER pause_notes`;
+      // Regeneration cannot reintroduce a transcript that the original handoff deliberately skipped.
+      yield* sql`UPDATE captain_handoffs SET facts_json = NULL
+        WHERE primary_thread_id = ${next.primaryThreadId}`;
+      yield* service.resolveHandoff({
+        captainId: captain.id,
+        primaryThreadId: next.primaryThreadId,
+        action: "retry",
+      });
+      const recovered = yield* store.readCaptainHandoff(next.primaryThreadId);
+      assert.equal(recovered?.status, "written");
+      assert.notInclude(recovered?.factsJson ?? "", "unrelated-exchange");
+      yield* TestClock.adjust("2 seconds");
+      const continued = yield* service.resetConversation({
+        captainId: captain.id,
+        expectedThreadId: next.primaryThreadId,
+        reason: "threshold",
+      });
+      assertFresh((yield* read(continued.primaryThreadId)).text);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
 it.effect("surfaces reports from conversations before a reset on the current conversation", () =>
   Effect.gen(function* () {
     const { layer } = fixture();
@@ -2557,6 +2653,7 @@ it.effect("pages delegated tasks only across the Duet's own conversations", () =
       const next = yield* service.resetConversation({
         captainId: captain.id,
         expectedThreadId: captain.primaryThreadId,
+        startNewJob: true,
       });
       const payload = (id: string, threadId: ThreadId, startedAt: string) =>
         JSON.stringify({
@@ -2576,7 +2673,7 @@ it.effect("pages delegated tasks only across the Duet's own conversations", () =
           title: id,
           model: null,
           status: "completed",
-          result: null,
+          result: `full archived result for ${id}`,
           startedAt,
           completedAt: startedAt,
           updatedAt: startedAt,
@@ -2612,6 +2709,7 @@ it.effect("pages delegated tasks only across the Duet's own conversations", () =
         second.subagents.map((task) => task.title),
         ["oldest"],
       );
+      assert.equal(second.subagents[0]?.result, "full archived result for oldest");
       assert.isFalse(second.hasMore);
       assert.isNull(second.nextCursor);
       assert.equal(second.subagents[0]?.remoteChild?.threadId, "remote-oldest");

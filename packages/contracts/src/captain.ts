@@ -480,6 +480,8 @@ export type CaptainUpdateInput = typeof CaptainUpdateInput.Type;
 export const CaptainResetInput = Schema.Struct({
   ...CaptainKey.fields,
   expectedThreadId: ThreadId,
+  /** Opt in to a fresh job instead of carrying the previous exchange into a manual reset. */
+  startNewJob: Schema.optionalKey(Schema.Boolean),
   reason: Schema.optionalKey(CaptainConversationEndReason),
 });
 export type CaptainResetInput = typeof CaptainResetInput.Type;

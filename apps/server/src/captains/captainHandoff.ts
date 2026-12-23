@@ -276,6 +276,7 @@ export const prepare = Effect.fn("CaptainHandoff.prepare")(function* (input: {
   readonly captain: Captain;
   readonly previousThreadId: ThreadId;
   readonly scheduledTaskThreadId?: ThreadId | undefined;
+  readonly startNewJob?: boolean;
   readonly resetReason?: CaptainConversationEndReason | undefined;
 }) {
   const { captain, previousThreadId } = input;
@@ -283,13 +284,17 @@ export const prepare = Effect.fn("CaptainHandoff.prepare")(function* (input: {
   const openLoops = yield* readOpenLoops({ captain, threadId: previousThreadId }).pipe(
     Effect.provideService(SqlClient.SqlClient, sql),
   );
-  const [lastUserRow] = yield* sql<{ readonly text: string | null }>`
+  const [lastUserRow] = input.startNewJob
+    ? []
+    : yield* sql<{ readonly text: string | null }>`
     SELECT substr(json_extract(payload_json, '$.text'), 1, 501) AS text
     FROM orchestration_v2_projection_messages
     WHERE thread_id = ${previousThreadId} AND role = 'user'
     ORDER BY created_at DESC, message_id DESC LIMIT 1
   `;
-  const [lastAssistantRow] = yield* sql<{ readonly text: string | null }>`
+  const [lastAssistantRow] = input.startNewJob
+    ? []
+    : yield* sql<{ readonly text: string | null }>`
     SELECT substr(json_extract(payload_json, '$.text'), 1, 1001) AS text
     FROM orchestration_v2_projection_messages
     WHERE thread_id = ${previousThreadId} AND role = 'assistant'

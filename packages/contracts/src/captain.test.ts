@@ -183,4 +183,6 @@ it("decodes captain snapshots across the 0.2.17 recovery boundary in both direct
   expect(decodeLegacySnapshot(wire)).toEqual(decodeLegacySnapshot(oldFrame));
   const oldReset = { captainId: "maria", expectedThreadId: "captain:maria:0" };
   expect(decodeReset(oldReset)).toEqual(oldReset);
+  const newJob = { ...oldReset, startNewJob: true };
+  expect(decodeReset(newJob)).toEqual(newJob);
 });
