@@ -130,6 +130,7 @@ import {
 import { durableRouteMessageId, incomingRouteKey } from "../captains/chorusRouteProtocol.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import { makeCaptainAssignments } from "../captains/captainAssignments.ts";
+import { makeDuetTasks } from "../captains/duetTasks.ts";
 import * as CaptainStore from "../captains/CaptainStore.ts";
 import { formatCaptainCrewRules } from "../captains/captainTurnContext.ts";
 import {
@@ -1590,6 +1591,9 @@ const make = Effect.gen(function* () {
   const sql = yield* Effect.serviceOption(SqlClient.SqlClient);
   const assignments = Option.isSome(sql)
     ? yield* makeCaptainAssignments.pipe(Effect.provideService(SqlClient.SqlClient, sql.value))
+    : undefined;
+  const duetTasks = Option.isSome(sql)
+    ? yield* makeDuetTasks.pipe(Effect.provideService(SqlClient.SqlClient, sql.value))
     : undefined;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
@@ -3749,6 +3753,32 @@ const make = Effect.gen(function* () {
           'Repositories apply only with isolation "worktree". A shared child works in the parent\'s checkout. No child was created.',
         );
       }
+      if (
+        input.duetTask !== undefined &&
+        (currentCaptain?.kind !== "duet" || duetTasks === undefined)
+      ) {
+        return yield* failure(
+          "invalid_request",
+          "duetTask belongs to a Duet's current conversation. Omit it.",
+        );
+      }
+      const duetTask =
+        input.duetTask === undefined || currentCaptain === undefined || duetTasks === undefined
+          ? undefined
+          : yield* duetTasks
+              .forDelegation(callerScope.environmentId, currentCaptain.id, input.duetTask)
+              .pipe(Effect.mapError((error) => failure("invalid_request", error.message)));
+      // The Solo is already running, so a failed link must not make the Duet start it again.
+      const linkDuetTask = (taskId: NodeId) =>
+        duetTask === undefined || duetTasks === undefined
+          ? Effect.void
+          : duetTasks
+              .linkSolo(duetTask.id, taskId)
+              .pipe(
+                Effect.catch((cause) =>
+                  Effect.logWarning("Could not link a Solo to its Duet task.", { taskId, cause }),
+                ),
+              );
       const chorusStore = currentCaptain?.kind === "chorus" ? callerCaptainStore : undefined;
       if (input.target !== undefined && environmentId !== undefined) {
         yield* requireCapability(callerScope);
@@ -3769,6 +3799,7 @@ const make = Effect.gen(function* () {
           },
           scopedDuet ? currentCaptain : undefined,
         );
+        yield* linkDuetTask(taskId);
         return yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
@@ -4126,6 +4157,7 @@ const make = Effect.gen(function* () {
                 remote: false,
               };
           const { taskId } = placed;
+          yield* linkDuetTask(taskId);
           return yield* input.mode === "wait"
             ? awaitTask(scope, taskId, placed.remote ? taskId : key, input.timeoutMs, restore)
             : restore(readTask(scope, taskId, false, true));

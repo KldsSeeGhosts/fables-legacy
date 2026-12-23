@@ -24,6 +24,10 @@ import {
   type FleetProjectRecord,
   type FleetExecutionCapabilities,
   type CaptainSnapshot,
+  type DuetTask,
+  type DuetTaskChangeInput,
+  isDuetTaskClosed,
+  MessageId,
   repositoryGroupingKeyOf,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -56,6 +60,7 @@ import * as AssignmentChanges from "./CaptainAssignmentChanges.ts";
 import * as CaptainHandoff from "./captainHandoff.ts";
 import * as CaptainStore from "./CaptainStore.ts";
 import { makeCaptainAssignments } from "./captainAssignments.ts";
+import { duetTaskChanged, makeDuetTasks } from "./duetTasks.ts";
 import { readPeerFleetProject } from "./fleetProjectProbe.ts";
 import {
   hasUnsettledCaptainCrew,
@@ -109,6 +114,7 @@ const make = Effect.gen(function* () {
   const peer = yield* Effect.serviceOption(PeerMcpClient.PeerMcpClient);
   const applicationEvents = yield* Effect.serviceOption(OrchestrationEventStore);
   const assignments = yield* makeCaptainAssignments;
+  const tasks = yield* makeDuetTasks;
   const subscribeAssignmentChanges = yield* AssignmentChanges.makeSubscription;
   const reconcileLocalFleetProjects = Effect.fnUntraced(function* () {
     if (Option.isNone(serverEnvironmentOption)) return;
@@ -172,7 +178,15 @@ const make = Effect.gen(function* () {
           );
         }),
       ).pipe(
-        Stream.mapEffect(() => assignments.livePage(environmentId)),
+        Stream.mapEffect(() =>
+          Effect.all(
+            {
+              page: assignments.livePage(environmentId),
+              tasks: tasks.listLive(environmentId),
+            },
+            { concurrency: 2 },
+          ).pipe(Effect.map(({ page, tasks }) => ({ ...page, tasks }))),
+        ),
         Stream.changesWith((before, after) => JSON.stringify(before) === JSON.stringify(after)),
         Stream.share({ capacity: 1, strategy: "sliding", replay: 1 }),
       ),
@@ -833,6 +847,96 @@ const make = Effect.gen(function* () {
     store.withProfileLock,
   );
 
+  const changeTask = Effect.fn("CaptainService.changeTask")(function* (
+    environmentId: EnvironmentId,
+    { captainId, change, creationSource = "web" }: DuetTaskChangeInput,
+  ) {
+    const captain = yield* store.requireCaptain(captainId);
+    if (captain.kind !== "duet") return yield* invalid("Only a Duet keeps tasks.");
+    if (captain.archivedAt !== null) return yield* invalid("Restore this Duet first.");
+    // The key names the revision the user acted on, so a repeated tap reaches the Duet once.
+    const tell = Effect.fnUntraced(function* (key: string, text: string) {
+      const primary = yield* threads
+        .getThreadShell(captain.primaryThreadId)
+        .pipe(Effect.catch(CaptainStore.captainUnavailable));
+      if (primary === null) return yield* invalid("This Duet has no conversation to tell.");
+      yield* threads
+        .sendToThread({
+          projectId: primary.projectId,
+          threadId: primary.id,
+          commandId: CommandId.make(`duet-task:${key}`),
+          messageId: MessageId.make(`duet-task-message:${key}`),
+          text,
+          attachments: [],
+          mode: "queue",
+          createdBy: "user",
+          creationSource,
+        })
+        .pipe(
+          // The dispatch has already committed when the projection cannot return the run.
+          Effect.catchTags({ ThreadManagementDurableRunProjectionError: () => Effect.void }),
+          Effect.catch(CaptainStore.captainUnavailable),
+        );
+    });
+    const start = Effect.fnUntraced(function* (task: DuetTask) {
+      if (task.blockedBy.length > 0) {
+        return yield* invalid(
+          `This task waits on ${task.blockedBy.map((number) => `#${number}`).join(", ")}.`,
+        );
+      }
+      yield* tell(
+        `start:${task.id}:${task.revision}`,
+        [
+          `Start task #${task.number}: ${task.title}`,
+          task.detail,
+          task.doneMeans === null ? null : `Done when: ${task.doneMeans}`,
+        ]
+          .filter((part) => part !== null)
+          .join("\n\n"),
+      );
+      return yield* tasks.decide(environmentId, task, { status: "working", note: null, ask: null });
+    });
+
+    const task =
+      change.kind === "create"
+        ? yield* tasks.create(environmentId, { ...change, captainId })
+        : yield* tasks.find(environmentId, captainId, change.taskId);
+    if (change.kind === "create") {
+      return change.start && task.status === "planned" ? yield* start(task) : task;
+    }
+    if (task.revision !== change.revision) return yield* duetTaskChanged();
+    switch (change.kind) {
+      case "start":
+        if (isDuetTaskClosed(task) || task.ask !== null) return yield* duetTaskChanged();
+        return yield* start(task);
+      case "answer": {
+        if (task.ask === null) return yield* duetTaskChanged();
+        yield* tell(
+          `answer:${task.id}:${task.revision}`,
+          `Task #${task.number}, ${task.title}\n\n${task.ask.question}\n\n${change.answer}`,
+        );
+        return yield* tasks.decide(environmentId, task, {
+          status: "working",
+          note: `You answered: ${change.answer}`.slice(0, 500).trimEnd(),
+          ask: null,
+        });
+      }
+      case "close":
+        return yield* tasks.decide(environmentId, task, {
+          status: change.outcome,
+          note: task.ask === null ? task.note : null,
+          ask: null,
+        });
+      case "reopen":
+        if (!isDuetTaskClosed(task)) return task;
+        return yield* tasks.decide(environmentId, task, {
+          status: "planned",
+          note: null,
+          ask: null,
+        });
+    }
+  });
+
   const updateNotesWithRecovery = Effect.fn("CaptainService.updateNotesWithRecovery")(function* (
     input: CaptainUpdateDocumentInput,
   ) {
@@ -872,6 +976,10 @@ const make = Effect.gen(function* () {
     assignmentExecution: assignments.execution,
     ownsLocalAssignment: assignments.ownsLocalAssignment,
     recordAssignmentResult: assignments.record,
+    changeTask,
+    listTasks: tasks.listForDuet,
+    planTasks: tasks.plan,
+    updateTask: tasks.update,
     subscribeAssignments: (environmentId: EnvironmentId) =>
       Stream.unwrap(RcMap.get(assignmentStreams, environmentId)),
     changeFleetProjectOwnership,

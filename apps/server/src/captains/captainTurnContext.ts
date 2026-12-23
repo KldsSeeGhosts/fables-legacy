@@ -6,7 +6,7 @@ import {
   ProviderThreadId,
   type Captain,
   type CaptainMemory,
-  type EnvironmentId,
+  EnvironmentId,
   type OrchestrationV2AppThreadLineage,
   type OrchestrationV2CaptainContextDiagnostics,
   type OrchestrationV2ConversationMessage,
@@ -30,6 +30,7 @@ import {
 } from "./captainBriefingLedger.ts";
 import * as CaptainStore from "./CaptainStore.ts";
 import { captainDigestSummary } from "./captainDigest.ts";
+import { formatDuetTasks, makeDuetTasks } from "./duetTasks.ts";
 import {
   makeDuetInlineWorkspace,
   type DuetInlineMessage,
@@ -205,6 +206,7 @@ interface CaptainBriefingInput {
   readonly agents: string;
   readonly notes: string;
   readonly inlineWorkspace?: DuetInlineState;
+  readonly tasks?: string;
   readonly fleetRoster?: string;
   readonly repeatSoloProjects?: ReadonlyArray<{
     readonly id: ProjectId;
@@ -587,6 +589,11 @@ const captainBriefingSections = (
         selected.push(section);
         continue;
       }
+      // Open tasks are the record of what the Duet owes, so compaction never leaves them out.
+      if (section.name === "tasks") {
+        selected.push(section);
+        continue;
+      }
       if (section.name === "Instructions" && section.text !== "") {
         selected.push(
           !changed.has("Instructions") && utf8Bytes(captain.instructions) > 512
@@ -719,6 +726,13 @@ const captainBriefingSections = (
             99,
           ),
           ...liveSections,
+          boundedSection({
+            name: "tasks",
+            text: input.tasks ?? "",
+            priority: 88,
+            limit: 1_800,
+            omitted: "More tasks: duet_task_list.",
+          }),
           instructions,
           documentSection("AGENTS.md", agents, 2_000, "Use captain_document_read.", 70),
           compactNotesLinks(
@@ -1051,6 +1065,9 @@ export interface CaptainTurnContext {
   readonly warning?: string;
 }
 
+// The briefing names no machine, so local Solos only need some environment id to decode.
+const LOCAL_ENVIRONMENT = EnvironmentId.make("local");
+
 const NO_CONTEXT: CaptainTurnContext = { text: "", delivered: Effect.void, revoke: Effect.void };
 
 type CaptainContextThread = {
@@ -1161,6 +1178,9 @@ const fallbackCaptainContext = (
 export const makeReadCaptainTurnContext = Effect.gen(function* () {
   const store = yield* Effect.serviceOption(CaptainStore.CaptainStore);
   const sql = yield* Effect.serviceOption(SqlClient.SqlClient);
+  const duetTasks = Option.isSome(sql)
+    ? yield* makeDuetTasks.pipe(Effect.provideService(SqlClient.SqlClient, sql.value))
+    : undefined;
   const routedByChorusLine = yield* makeReadRoutedByChorusLine;
   const projects = yield* ProjectService.ProjectService;
   const peerLinks = yield* Effect.serviceOption(PeerLinks.PeerLinks);
@@ -1636,6 +1656,13 @@ export const makeReadCaptainTurnContext = Effect.gen(function* () {
       captain.kind === "duet"
         ? yield* routedByChorusLine(threadId, message?.senderThreadId, message?.linkedSender)
         : "";
+    const tasks =
+      captain.kind === "duet" && duetTasks !== undefined && captain.archivedAt === null
+        ? yield* duetTasks.listForDuet(LOCAL_ENVIRONMENT, captain.id).pipe(
+            Effect.map((result) => formatDuetTasks(result.tasks)),
+            Effect.orElseSucceed(() => undefined),
+          )
+        : undefined;
     const briefingInput = {
       captain,
       projects: scopedProjects,
@@ -1648,6 +1675,7 @@ export const makeReadCaptainTurnContext = Effect.gen(function* () {
       ...(fleetRoster === undefined ? {} : { fleetRoster }),
       ...(repeatSoloProjects.length === 0 ? {} : { repeatSoloProjects }),
       ...(inlineState === undefined ? {} : { inlineWorkspace: inlineState }),
+      ...(tasks === undefined ? {} : { tasks }),
     };
 
     const trackReports =

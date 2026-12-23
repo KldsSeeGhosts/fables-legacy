@@ -206,6 +206,12 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
     Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
   ),
   title: Schema.optional(OrchestratorMcpTitle),
+  duetTask: Schema.optional(
+    PositiveInt.annotate({
+      description:
+        "Duet only. The task number this child works on. Refused while it waits on others.",
+    }),
+  ),
   role: Schema.optional(OrchestratorMcpTaskRole),
   isolation: Schema.optional(
     Schema.Literals(["shared", "worktree"]).annotate({

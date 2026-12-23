@@ -2,6 +2,7 @@ import {
   CaptainMemoryId,
   OrchestratorMcpFailure,
   CaptainError,
+  type CaptainId,
   type EnvironmentId,
   type ProjectId,
   type CaptainAssignmentExecutionInput,
@@ -200,6 +201,25 @@ export const layer = McpToolAccess.toLayer(
         });
       }
       return captains;
+    });
+    const withTasks = Effect.fnUntraced(function* <A>(
+      use: (
+        captains: CaptainService.CaptainService["Service"],
+        environmentId: EnvironmentId,
+        captainId: CaptainId,
+      ) => Effect.Effect<A, CaptainError>,
+    ) {
+      const { captain } = yield* owner;
+      if (captain.kind !== "duet") {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "Chorus keeps no tasks. Route the work to the Duet that owns it.",
+        });
+      }
+      const { environmentId } = yield* localEnvironment;
+      return yield* use(yield* CaptainService.CaptainService, environmentId, captain.id).pipe(
+        Effect.mapError(failed),
+      );
     });
     const chorusStore = Effect.gen(function* () {
       yield* requireChorusReadAccess;
@@ -1024,6 +1044,21 @@ export const layer = McpToolAccess.toLayer(
             .resolveHandoff({ captainId: captain.id, primaryThreadId: threadId, action })
             .pipe(Effect.mapError(failed));
         }),
+      ),
+      duet_task_list: McpToolAccess.readsAsCaller(() =>
+        withTasks((captains, environmentId, captainId) =>
+          captains.listTasks(environmentId, captainId),
+        ),
+      ),
+      duet_task_plan: McpToolAccess.actsAsCaller((input) =>
+        withTasks((captains, environmentId, captainId) =>
+          captains.planTasks(environmentId, captainId, input),
+        ),
+      ),
+      duet_task_update: McpToolAccess.actsAsCaller((input) =>
+        withTasks((captains, environmentId, captainId) =>
+          captains.updateTask(environmentId, captainId, input),
+        ),
       ),
       captain_assignment_list: McpToolAccess.readsAsCaller((input) =>
         Effect.gen(function* () {

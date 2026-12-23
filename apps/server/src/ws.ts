@@ -3356,6 +3356,10 @@ export const layerWsRpc = (
         [WS_METHODS.captainsAssignmentExecution]: (input) => captains.assignmentExecution(input),
         [WS_METHODS.captainsRecordAssignmentResult]: (input) =>
           captains.recordAssignmentResult(input),
+        [WS_METHODS.captainsChangeTask]: (input) =>
+          serverEnvironment.getEnvironmentId.pipe(
+            Effect.flatMap((environmentId) => captains.changeTask(environmentId, input)),
+          ),
         [WS_METHODS.captainsSubscribe]: (input) => captains.subscribe(input),
         [WS_METHODS.captainsSubscribeContinuity]: (input) => captains.subscribeContinuity(input),
         [WS_METHODS.captainsFleetChorus]: (_input) => fleetChorus.subscribe,

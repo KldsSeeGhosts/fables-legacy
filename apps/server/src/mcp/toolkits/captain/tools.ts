@@ -31,6 +31,9 @@ import {
   CaptainPeerReceipt,
   CaptainPeerReceiptResult,
   CaptainPeerReceive,
+  DuetTaskPlanInput,
+  DuetTasksResult,
+  DuetTaskUpdateInput,
   EnvironmentId,
   OrchestratorMcpFailure,
   ProjectId,
@@ -84,6 +87,9 @@ const writeOptions = {
 
 const activeCaptain = (scope: McpInvocationContext.McpInvocationScope | undefined) =>
   scope?.captain === true && scope.thread !== undefined && scope.thread.subagent !== true;
+
+const taskOwner = (scope: McpInvocationContext.McpInvocationScope | undefined) =>
+  scope?.chorus !== true && scope?.thread?.subagent !== true;
 
 const DuetEnvironment = Schema.Struct({
   environmentId: EnvironmentId,
@@ -336,6 +342,36 @@ export const CaptainToolkit = Toolkit.make(
   })
     .annotate(McpSchema.EnabledWhen, McpInvocationContext.captainOnly)
     .annotate(Tool.Destructive, true),
+  Tool.make("duet_task_list", {
+    ...options,
+    description:
+      "List your Duet's open tasks and the last ten closed ones, with the state of their Solos. ready: planned tasks that can start now.",
+    success: DuetTasksResult,
+    dependencies: [...options.dependencies, CaptainService.CaptainService],
+  })
+    .annotate(Tool.Readonly, true)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.captainOnly)
+    .annotate(McpInvocationContext.ListedWhen, taskOwner),
+  Tool.make("duet_task_plan", {
+    ...writeOptions,
+    description:
+      "Add tasks the user can see: one per outcome they asked for that outlives this turn, or per part when you split work. Use after for order. Skip questions and quick edits. This starts nothing: pass the number to delegate_task as duetTask.",
+    parameters: DuetTaskPlanInput,
+    success: DuetTasksResult,
+    dependencies: [...writeOptions.dependencies, CaptainService.CaptainService],
+  })
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.captainOnly)
+    .annotate(McpInvocationContext.ListedWhen, taskOwner),
+  Tool.make("duet_task_update", {
+    ...writeOptions,
+    description:
+      "Change one task. ask: only the user can decide. waiting: on something outside you and the user, such as CI. done: its check passed; then start what ready lists.",
+    parameters: DuetTaskUpdateInput,
+    success: DuetTasksResult,
+    dependencies: [...writeOptions.dependencies, CaptainService.CaptainService],
+  })
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.captainOnly)
+    .annotate(McpInvocationContext.ListedWhen, taskOwner),
   Tool.make("captain_assignment_list", {
     ...options,
     description:
@@ -372,10 +408,7 @@ export const CaptainToolkit = Toolkit.make(
     success: DuetProjectProvisionResult,
   })
     .annotate(McpSchema.EnabledWhen, McpInvocationContext.captainOnly)
-    .annotate(
-      McpInvocationContext.ListedWhen,
-      (scope) => scope?.chorus !== true && scope?.thread?.subagent !== true,
-    )
+    .annotate(McpInvocationContext.ListedWhen, taskOwner)
     .annotate(Tool.Destructive, true)
     .annotate(Tool.OpenWorld, true),
   Tool.make("captain_read", {

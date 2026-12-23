@@ -37,6 +37,7 @@ import { FleetEnvironmentCapabilities, FleetProjectRecord } from "./fleet.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
 import { CaptainAvatar, CaptainId, CaptainKind } from "./captainIdentity.ts";
+import { DuetTask } from "./duetTask.ts";
 
 export * from "./captainIdentity.ts";
 
@@ -449,6 +450,8 @@ export const CaptainAssignmentsPage = Schema.Struct({
   nextCursor: Schema.NullOr(CaptainAssignmentCursor),
   /** The live page left out pending requests or unreviewed results past its bound. */
   attentionTruncated: Schema.optionalKey(Schema.Literal(true)),
+  /** Live page only: every open Duet task and the recently closed ones. Absent from older servers. */
+  tasks: ForwardCompatibleOptional(Schema.Array(DuetTask)),
 });
 export type CaptainAssignmentsPage = typeof CaptainAssignmentsPage.Type;
 

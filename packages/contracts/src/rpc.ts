@@ -496,6 +496,7 @@ import {
 } from "./scheduledTask.ts";
 import * as Captains from "./captain.ts";
 import * as CaptainPeer from "./captainPeer.ts";
+import { DuetTask, DuetTaskChangeInput } from "./duetTask.ts";
 import { FleetProjectOwnership, FleetProjectOwnershipInput } from "./fleet.ts";
 import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
 import { AgentFeedbackAnswerInput, AgentFeedbackRequestError } from "./agentFeedback.ts";
@@ -713,6 +714,7 @@ export const WS_METHODS = {
   captainsSubscribeAssignments: "captains.subscribeAssignments",
   captainsAssignmentExecution: "captains.assignmentExecution",
   captainsRecordAssignmentResult: "captains.recordAssignmentResult",
+  captainsChangeTask: "captains.changeTask",
   captainsFleetChorus: "captains.fleetChorus",
   captainsScratchLineage: "captains.scratchLineage",
   captainPeerDirectory: "captains.peerDirectory",
@@ -2741,6 +2743,12 @@ const WsCaptainsRecordAssignmentResultRpc = Rpc.make(WS_METHODS.captainsRecordAs
   error: Schema.Union([Captains.CaptainError, EnvironmentAuthorizationError]),
 });
 
+const WsCaptainsChangeTaskRpc = Rpc.make(WS_METHODS.captainsChangeTask, {
+  payload: DuetTaskChangeInput,
+  success: DuetTask,
+  error: Schema.Union([Captains.CaptainError, EnvironmentAuthorizationError]),
+});
+
 const WsCaptainsFleetChorusRpc = Rpc.make(WS_METHODS.captainsFleetChorus, {
   payload: Schema.Struct({}),
   success: Captains.FleetChorusStatus,
@@ -3058,6 +3066,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsCaptainsSubscribeAssignmentsRpc,
   WsCaptainsAssignmentExecutionRpc,
   WsCaptainsRecordAssignmentResultRpc,
+  WsCaptainsChangeTaskRpc,
   WsCaptainsFleetChorusRpc,
   WsCaptainsScratchLineageRpc,
   WsCaptainPeerDirectoryRpc,

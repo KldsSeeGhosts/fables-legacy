@@ -41,6 +41,7 @@ const nightlyMigrations = [
   [165, "EffectClaimIndex"],
   [166, "CaptainBriefingDeliveries"],
   [167, "CaptainCoordinateOnly"],
+  [168, "DuetTasks"],
 ] as const;
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);

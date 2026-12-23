@@ -299,6 +299,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.captainsSubscribeAssignments]: "captains",
   [WS_METHODS.captainsAssignmentExecution]: "captains",
   [WS_METHODS.captainsRecordAssignmentResult]: "captains",
+  [WS_METHODS.captainsChangeTask]: "captains",
   [WS_METHODS.captainsFleetChorus]: "captains",
   [WS_METHODS.captainsScratchLineage]: "captains",
   [WS_METHODS.captainPeerDirectory]: "captains",
