@@ -343,6 +343,7 @@ export const make = Effect.gen(function* () {
       shellThreadFamilies: true,
       shellOlderSettled: true,
       captainDelegatedTaskHistory: true,
+      captainDelegateAllProjectWork: true,
       htmlPreviewTheme: true,
       agentFeedback: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,

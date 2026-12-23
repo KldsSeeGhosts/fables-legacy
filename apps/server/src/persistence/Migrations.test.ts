@@ -40,6 +40,7 @@ const nightlyMigrations = [
   [164, "DropUnusedNodeAndTurnItemIndexes"],
   [165, "EffectClaimIndex"],
   [166, "CaptainBriefingDeliveries"],
+  [167, "CaptainCoordinateOnly"],
 ] as const;
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);
@@ -75,9 +76,10 @@ describe("runMigrations", () => {
         yield* runMigrations(),
         migrationManifest.filter(([id]) => id > 115),
       );
-      assert.deepStrictEqual(yield* sql`SELECT name, coordinator_only FROM captains`, [
-        { name: "Lead", coordinator_only: 1 },
-      ]);
+      assert.deepStrictEqual(
+        yield* sql`SELECT name, coordinator_only, delegate_all_project_work FROM captains`,
+        [{ name: "Lead", coordinator_only: 1, delegate_all_project_work: 0 }],
+      );
       assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );

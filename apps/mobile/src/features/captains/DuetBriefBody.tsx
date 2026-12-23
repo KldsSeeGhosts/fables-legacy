@@ -61,6 +61,7 @@ import {
 import { useCaptainAvatarLabels } from "./captainAvatarLabels";
 import { DuetBriefAutomations } from "./DuetBriefAutomations";
 import { useLeaveDuetDetails } from "./duet-details-navigation";
+import { CoordinateOnlyToggle } from "./CoordinateOnlyToggle";
 import { DuetDetailsSolos } from "./DuetDetailsSolos";
 import { duetProfileModel } from "./duetProfileModel";
 import { captainTaskSections } from "./captainTaskList";
@@ -897,6 +898,12 @@ export function DuetProfileEditor(props: {
   const [name, setName] = useState(captain.name);
   const [role, setRole] = useState(captain.role);
   const [instructions, setInstructions] = useState(captain.instructions);
+  const [delegateAllProjectWork, setDelegateAllProjectWork] = useState(
+    captain.delegateAllProjectWork ?? false,
+  );
+  const canSetCoordinateOnly =
+    captain.kind === "duet" &&
+    config?.environment?.capabilities.captainDelegateAllProjectWork === true;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const update = useAtomCommand(serverEnvironment.updateCaptain, { reportFailure: false });
@@ -911,6 +918,10 @@ export function DuetProfileEditor(props: {
         ...(name.trim() !== captain.name ? { name: name.trim() } : {}),
         ...(role.trim() !== captain.role ? { role: role.trim() } : {}),
         ...(instructions !== captain.instructions ? { instructions } : {}),
+        ...(canSetCoordinateOnly &&
+        delegateAllProjectWork !== (captain.delegateAllProjectWork ?? false)
+          ? { delegateAllProjectWork }
+          : {}),
         ...(emblem !== captainEmblemOf(captain.avatar) ? { avatar: previewAvatar } : {}),
         ...(projectIds === captain.scopedProjectIds ? {} : { scopedProjectIds: projectIds }),
       },
@@ -961,6 +972,13 @@ export function DuetProfileEditor(props: {
           textAlignVertical="top"
         />
       </View>
+      {canSetCoordinateOnly ? (
+        <CoordinateOnlyToggle
+          checked={delegateAllProjectWork}
+          disabled={!editable}
+          onChange={setDelegateAllProjectWork}
+        />
+      ) : null}
       {captain.kind === "duet" ? (
         <View className="gap-2">
           <NightSkyViewportItem>

@@ -22,6 +22,8 @@ On a phone, the profile stays in the Brief sheet, and **+ → Model and access**
 
 With **Delegate the work** off, the Duet can edit directly in its current workspace. With it on, a Duet that owns one local Git project handles small changes in a dedicated worktree and delegates larger work to Solos. The first eligible edit can create the worktree and continue there. If the server cannot verify the worktree, the Duet explains why and delegates authorized edits to a Solo.
 
+Turn on **Coordinate only** in the Duet's profile to ask it to plan, check existing results, and hand all project work to Solos, even small edits. It takes effect on the next turn. This is an instruction to the model, not a change to the provider's permissions. Switch it off to return to the previous **Delegate the work** setting.
+
 ## Choose the Chorus home
 
 One machine owns Chorus. In **Settings → Labs**, select the machine you want to host it and turn on **Chorus home**. Pick an always-on machine that you keep up to date. Fables creates Chorus there automatically and uses the same conversation after restarts. The row shows that setup is in progress while it waits for a model.

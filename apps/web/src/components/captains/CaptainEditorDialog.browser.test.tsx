@@ -4,11 +4,13 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
-const state = vi.hoisted(() => ({ create: vi.fn() }));
+const state = vi.hoisted(() => ({ create: vi.fn(), coordinate: false }));
 vi.mock(import("@effect/atom-react"), async (importOriginal) => ({
   ...(await importOriginal()),
   // Grants every permission; an empty config falls back to the default server settings.
-  useAtomValue: (() => ({})) as never,
+  useAtomValue: (() => ({
+    environment: { capabilities: { captainDelegateAllProjectWork: state.coordinate } },
+  })) as never,
 }));
 vi.mock(import("../../state/environments"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -106,6 +108,9 @@ it("creates a Duet from a template and leaves its first message in the composer 
     .element(dialog.getByRole("switch", { name: "Allow small edits" }))
     .not.toBeInTheDocument();
   await expect.element(dialog.getByRole("switch", { name: "Delegate the work" })).toBeChecked();
+  await expect
+    .element(dialog.getByRole("switch", { name: "Coordinate only" }))
+    .not.toBeInTheDocument();
   await userEvent.click(dialog.getByRole("button", { name: "Create Duet" }));
 
   expect(state.create).toHaveBeenCalledOnce();
@@ -122,4 +127,32 @@ it("creates a Duet from a template and leaves its first message in the composer 
       .getState()
       .getComposerDraft({ environmentId, threadId: created.primaryThreadId })?.prompt,
   ).toBe("Look at the most recent changes in your scratch folder and tell me what you would flag.");
+});
+
+it("offers Coordinate only on supporting hosts and saves it only after opt-in", async () => {
+  state.coordinate = true;
+  state.create.mockReset().mockResolvedValue({ _tag: "Success", value: created });
+  try {
+    await using _screen = await render(
+      <CaptainEditorDialog
+        destination={{ id: environmentId, label: "Studio" }}
+        onClose={() => {}}
+        onSave={() => {}}
+      />,
+    );
+    const dialog = page.getByRole("dialog", { name: "New Duet" });
+    const enabled = dialog.getByRole("switch", { name: "Coordinate only" });
+    await expect.element(enabled).not.toBeChecked();
+    await userEvent.click(enabled);
+    await expect.element(dialog.getByRole("switch", { name: "Delegate the work" })).toBeDisabled();
+    await userEvent.fill(dialog.getByRole("textbox", { name: "Name" }), "Atlas");
+    await userEvent.click(dialog.getByRole("button", { name: "Create Duet" }));
+    expect(state.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({ coordinatorOnly: true, delegateAllProjectWork: true }),
+      }),
+    );
+  } finally {
+    state.coordinate = false;
+  }
 });
