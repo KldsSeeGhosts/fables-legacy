@@ -40,6 +40,7 @@ const nightlyMigrations = [
   [164, "DropUnusedNodeAndTurnItemIndexes"],
   [165, "EffectClaimIndex"],
   [166, "CaptainBriefingDeliveries"],
+  [167, "CaptainJobBoundaries"],
 ] as const;
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);
@@ -79,6 +80,25 @@ describe("runMigrations", () => {
         { name: "Lead", coordinator_only: 1 },
       ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("does not reinterpret existing manual handoffs as fresh jobs", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 166 });
+      yield* sql`
+        INSERT INTO captains (id, name, role, instructions, avatar, primary_thread_id, report_policy, created_at, updated_at)
+        VALUES ('duet', 'Duet', 'Maintainer', '', '', 'next', 'context', '2026-11-23', '2026-11-23')
+      `;
+      yield* sql`
+        INSERT INTO captain_handoffs (captain_id, previous_thread_id, primary_thread_id, reset_reason, status, created_at, updated_at)
+        VALUES ('duet', 'previous', 'next', 'manual', 'written', '2026-11-23', '2026-11-23')
+      `;
+      yield* runMigrations({ toMigrationInclusive: 167 });
+      assert.deepEqual(yield* sql`SELECT starts_new_job FROM captain_handoffs`, [
+        { starts_new_job: 0 },
+      ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 

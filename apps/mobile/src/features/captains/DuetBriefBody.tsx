@@ -637,7 +637,11 @@ export function DuetNewConversationButton(props: {
       onConfirm: () => {
         void reset({
           environmentId,
-          input: { captainId: captain.id, expectedThreadId: captain.primaryThreadId },
+          input: {
+            captainId: captain.id,
+            expectedThreadId: captain.primaryThreadId,
+            startNewJob: true,
+          },
         }).then((result) => {
           if (result._tag === "Success") openThread(environmentId, result.value.primaryThreadId);
           else

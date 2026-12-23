@@ -254,6 +254,7 @@ export interface CaptainHandoffJob {
   readonly primaryThreadId: ThreadId;
   readonly reason: CaptainConversationEndReason;
   readonly status: "pending" | "written" | "failed" | "abandoned";
+  readonly startsNewJob: number;
   readonly factsJson: string | null;
   readonly factsGeneratedAt: string | null;
   readonly failureCode: CaptainHandoffRecoveryFailureCode | null;
@@ -1794,7 +1795,7 @@ const make = Effect.gen(function* () {
 
   const handoffRows = sql`
     SELECT captain_id AS captainId, previous_thread_id AS previousThreadId,
-      primary_thread_id AS primaryThreadId, reset_reason AS reason, status,
+      primary_thread_id AS primaryThreadId, reset_reason AS reason, status, starts_new_job AS startsNewJob,
       facts_json AS factsJson, facts_generated_at AS factsGeneratedAt,
       failure_code AS failureCode, failure_message AS failureMessage, attempts,
       notes_revision AS notesRevision, created_at AS createdAt, updated_at AS updatedAt,
@@ -1873,6 +1874,7 @@ const make = Effect.gen(function* () {
       readonly previousThreadId: ThreadId;
       readonly primaryThreadId: ThreadId;
       readonly reason: CaptainConversationEndReason;
+      readonly startNewJob: boolean;
       readonly facts: CaptainHandoffFacts | null;
     }) {
       const now = DateTime.formatIso(yield* DateTime.now);
@@ -1882,14 +1884,14 @@ const make = Effect.gen(function* () {
         INSERT INTO captain_handoffs (
           captain_id, previous_thread_id, primary_thread_id, reset_reason, status,
           facts_json, facts_generated_at, failure_code, failure_message, attempts,
-          created_at, updated_at
+          starts_new_job, created_at, updated_at
         ) VALUES (
           ${input.captainId}, ${input.previousThreadId}, ${input.primaryThreadId},
           ${input.reason}, 'pending', ${factsJson},
           ${input.facts?.generatedAt ?? null},
           ${preparationFailed ? "preparation_failed" : null},
           ${preparationFailed ? "The handoff facts could not be read." : null},
-          0, ${now}, ${now}
+          0, ${input.startNewJob ? 1 : 0}, ${now}, ${now}
         )
       `;
     },

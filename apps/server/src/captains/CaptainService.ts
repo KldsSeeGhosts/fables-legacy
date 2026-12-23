@@ -517,6 +517,7 @@ const make = Effect.gen(function* () {
           previousThreadId: job.previousThreadId,
           scheduledTaskThreadId: job.primaryThreadId,
           resetReason: job.reason,
+          startNewJob: job.startsNewJob === 1,
         }).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
       );
       if (prepared._tag === "Failure") {
@@ -613,6 +614,10 @@ const make = Effect.gen(function* () {
     function* (input: CaptainResetInput, immediate?: CaptainImmediateRollover) {
       const current = yield* store.requireCaptain(input.captainId);
       const { primaryThreadId: previousId } = current;
+      const startNewJob =
+        input.startNewJob === true &&
+        (input.reason ?? "manual") === "manual" &&
+        immediate === undefined;
       if (input.expectedThreadId !== previousId) {
         if (current.earlierThreadIds[0] === input.expectedThreadId) {
           yield* recoverCaptainHandoff(previousId);
@@ -673,6 +678,7 @@ const make = Effect.gen(function* () {
             captain: current,
             previousThreadId: previousId,
             resetReason: input.reason ?? "manual",
+            startNewJob,
           }).pipe(
             Effect.provideService(SqlClient.SqlClient, sql),
             Effect.asSome,
@@ -738,6 +744,7 @@ const make = Effect.gen(function* () {
               previousThreadId: previousId,
               primaryThreadId,
               reason: input.reason ?? "manual",
+              startNewJob,
               facts: Option.getOrNull(handoff),
             });
             return saved;

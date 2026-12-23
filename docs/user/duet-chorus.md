@@ -8,6 +8,8 @@ The sidebar and the mobile Home screen open on four places: Chorus, **Needs you*
 
 Opening a Duet always goes to its current conversation. A link to an earlier conversation still opens that conversation. Ordinary threads, pins, and drafts stay under History and scratch, and **New scratch thread** starts a thread outside any Duet.
 
+For unrelated work, use **Reset conversation** (**New conversation** on mobile). The Duet keeps its documents, essential memories, schedules, and outstanding work. Its new session does not quote the previous exchange or automatically include Solo reports that were already finished. Those reports remain in Solo history. A Solo that finishes later can still report, according to the Duet’s report policy. Automatic context rollover continues the current job instead.
+
 To go back to the full Duets and Threads layout, turn off **Duet navigation** in **Settings → General**. Turning it on or off doesn't change any thread, pin, draft, or link.
 
 ## A Duet's profile and composer

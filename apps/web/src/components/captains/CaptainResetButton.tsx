@@ -85,6 +85,7 @@ export function CaptainResetDialog({
       input: {
         captainId: captain.id,
         expectedThreadId: captain.primaryThreadId,
+        startNewJob: true,
       },
     });
     setSaving(false);
