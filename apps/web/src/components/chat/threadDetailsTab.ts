@@ -6,7 +6,7 @@ import { useRightPanelStore } from "../../rightPanelStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 
 /** The details pane shows a thread's details, or a Duet's Solo history in their place. */
-export type ThreadDetailsView = "details" | "history";
+export type ThreadDetailsView = "details" | "history" | "work";
 
 const detailsView = Atom.family((key: string) =>
   Atom.make<ThreadDetailsView>("details").pipe(

@@ -137,6 +137,8 @@ import {
 } from "../../layout/layoutModel";
 import { useLayoutStore } from "../../layout/layoutStore";
 import { ensureLocalApi } from "../../localApi";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { threadDetailsViewAtom } from "./threadDetailsTab";
 import { ChatPaneHeader, ChatPaneHeaderControls, useHeaderControlsInset } from "./ChatPaneHeader";
 import { ChatHeader } from "./ChatHeader";
 import { PanelLayoutControls } from "./PanelLayoutControls";
@@ -871,5 +873,36 @@ it("renames a passive Duet tab on the first title double-click instead of keepin
   } finally {
     useLayoutStore.setState({ layout: originalLayout });
     duetShell.enabled = false;
+  }
+});
+
+it("opens its own Work pane straight from the Duet header", async () => {
+  duetShell.enabled = true;
+  captainState.enabled = true;
+  const environmentId = EnvironmentId.make("environment");
+  const threadRef = scopeThreadRef(environmentId, ThreadId.make("captain:work-button:0"));
+  const originalLayout = useLayoutStore.getState().layout;
+  const view = threadDetailsViewAtom(threadRef);
+  try {
+    await using screen = await render(
+      <ChatHeader
+        activeThreadEnvironmentId={environmentId}
+        activeThreadId={threadRef.threadId}
+        activeThreadTitle="Maria"
+        isServerThread
+        activeProject={null}
+        parentThreadLink={null}
+        onOpenThread={() => {}}
+        rightPanelOpen={false}
+      />,
+    );
+    expect(appAtomRegistry.get(view)).toBe("details");
+    await screen.getByRole("button", { name: "Work" }).click();
+    expect(appAtomRegistry.get(view)).toBe("work");
+  } finally {
+    useLayoutStore.setState({ layout: originalLayout });
+    appAtomRegistry.set(view, "details");
+    duetShell.enabled = false;
+    captainState.enabled = false;
   }
 });

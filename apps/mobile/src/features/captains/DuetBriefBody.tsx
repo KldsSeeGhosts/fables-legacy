@@ -343,6 +343,7 @@ export function DuetBriefBody(props: {
   readonly onOpenLibrary: (focus: DuetLibraryFocus) => void;
   readonly onEdit: () => void;
   readonly onOpenLineage: () => void;
+  readonly onOpenWork?: () => void;
   readonly closeSheet: () => void;
   readonly providerAgents?: ReactNode;
 }) {
@@ -457,6 +458,7 @@ export function DuetBriefBody(props: {
         hostAvailable={hostAvailable}
         threadId={props.agentWorkThread?.threadId}
         onOpenHistory={props.onOpenLineage}
+        onOpenWork={props.onOpenWork}
       />
       {props.providerAgents}
       {captain.kind === "chorus" ? <ProfileFleet /> : null}

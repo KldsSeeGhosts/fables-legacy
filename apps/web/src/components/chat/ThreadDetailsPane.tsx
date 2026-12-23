@@ -20,6 +20,10 @@ const DuetSoloHistory = lazy(async () => ({
   default: (await import("../captains/DuetSoloHistory")).DuetSoloHistory,
 }));
 
+const DuetWork = lazy(async () => ({
+  default: (await import("../captains/DuetWork")).DuetWork,
+}));
+
 /**
  * The side pane every thread opens its details in. The thread's chat fills it (see
  * threadDetailsSlot), so it shows only while that chat is mounted. A Duet's Solo history opens
@@ -39,14 +43,14 @@ export function ThreadDetailsPane({
   // Beside other tabs the tab strip names the pane and closes it.
   const inTabStrip = panelTabSlots?.showPanelTabs === true;
   const claimed = useThreadDetailsClaimed(threadRef);
-  const history = view === "history";
+  const subpage = view !== "details";
   const back = () => setView("details");
   return (
     <div
       className="flex h-full min-h-0 flex-col bg-(--details-pane-fill,var(--background))"
       data-thread-details-pane={view}
       onKeyDown={
-        history
+        subpage
           ? (event) => {
               if (event.key !== "Escape") return;
               event.stopPropagation();
@@ -58,12 +62,12 @@ export function ThreadDetailsPane({
       <div
         className={cn(
           "flex min-h-(--workspace-topbar-height) shrink-0 items-center gap-1 ps-4 pe-2.5",
-          history ? "ps-2" : "pt-3.5 pb-2.5",
+          subpage ? "ps-2" : "pt-3.5 pb-2.5",
           isElectron && "drag-region",
           isElectron && trailingEdge && "wco:pe-(--workspace-native-controls-inset)",
         )}
       >
-        {history ? (
+        {subpage ? (
           <Button
             variant="ghost"
             size="icon-sm"
@@ -74,10 +78,10 @@ export function ThreadDetailsPane({
             <ChevronLeftIcon />
           </Button>
         ) : null}
-        {history ? (
+        {subpage ? (
           <div className="min-w-0 flex-1">
             <Text variant="label" emphasis truncate render={<h2 />}>
-              <T>Solo history</T>
+              {view === "work" ? <T>Work</T> : <T>Solo history</T>}
             </Text>
           </div>
         ) : (
@@ -97,7 +101,7 @@ export function ThreadDetailsPane({
       <ScrollArea
         scrollFade
         orientation="vertical"
-        className={cn("min-h-0 flex-1", history && "hidden")}
+        className={cn("min-h-0 flex-1", subpage && "hidden")}
       >
         <div ref={threadDetailsSlotRef(scopedThreadKey(threadRef))} className="min-w-0" />
         {claimed ? null : (
@@ -106,9 +110,13 @@ export function ThreadDetailsPane({
           </p>
         )}
       </ScrollArea>
-      {history ? (
+      {subpage ? (
         <Suspense fallback={null}>
-          <DuetSoloHistory threadRef={threadRef} />
+          {view === "work" ? (
+            <DuetWork key={scopedThreadKey(threadRef)} parent={threadRef} />
+          ) : (
+            <DuetSoloHistory threadRef={threadRef} />
+          )}
         </Suspense>
       ) : null}
     </div>

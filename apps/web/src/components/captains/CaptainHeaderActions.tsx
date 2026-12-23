@@ -4,6 +4,7 @@ import { T, useGT, plural, part } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   ArchiveIcon,
+  BriefcaseBusinessIcon,
   ArchiveRestoreIcon,
   ChevronDownIcon,
   FileTextIcon,
@@ -17,6 +18,7 @@ import { useId, useState, type ReactElement, type ReactNode } from "react";
 
 import { useProjects } from "../../state/entities";
 import { Button } from "../ui/button";
+import { openThreadDetails } from "../chat/threadDetailsTab";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { CaptainProfileDialogs, useCaptainProfile } from "./CaptainBriefPanel";
 import { CaptainEarlierConversations } from "./CaptainEarlierConversations";
@@ -131,6 +133,15 @@ export function CaptainHeaderActions({
           padding="compact"
         >
           <div className="flex min-w-52 flex-col">
+            <CaptainMenuRow
+              icon={<BriefcaseBusinessIcon className="size-4" />}
+              onClick={() => {
+                setOpen(false);
+                openThreadDetails(threadRef, "work");
+              }}
+            >
+              <T>Work</T>
+            </CaptainMenuRow>
             <CaptainMenuRow
               icon={<FileTextIcon className="size-4" />}
               onClick={() => {

@@ -67,6 +67,7 @@ export function DuetDetailsSolos(props: {
   readonly hostAvailable: boolean;
   readonly threadId?: ThreadId | undefined;
   readonly onOpenHistory: () => void;
+  readonly onOpenWork?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const tokens = useDuetTokens();
@@ -105,6 +106,15 @@ export function DuetDetailsSolos(props: {
             hostAvailable={props.hostAvailable}
           />
         )}
+        {props.onOpenWork ? (
+          <ProfileRow
+            icon="list.number"
+            label={gt`Work`}
+            quiet
+            separated
+            onPress={props.onOpenWork}
+          />
+        ) : null}
         <ProfileRow
           icon="clock"
           label={gt({ context: "Duet profile link to every Solo it delegated" })`History`}

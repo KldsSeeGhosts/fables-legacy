@@ -24,6 +24,7 @@ import {
   captainAssignmentAttention,
   captainAssignmentState,
   captainAssignmentStateLabel,
+  duetWorkSections,
   captainAssignmentCanClearPeerHandoff,
   captainOverviewAssignments,
   captainPeerAssignmentMessageId,
@@ -1990,5 +1991,100 @@ it("counts only connected overview shells, including a live Solo whose Duet is o
     background: [],
     running: [{ thread: worker }],
     working: true,
+  });
+});
+
+it("puts live exact requests and reviewable results ahead of recent work without crossing Duets", () => {
+  const ownerEnvironmentId = EnvironmentId.make("work-home");
+  const captainId = CaptainId.make("work-duet");
+  const primaryThreadId = ThreadId.make("captain:work:current");
+  const previous = ThreadId.make("captain:work:previous");
+  const row = {
+    id: "solo:fixture",
+    cardKey: "fixture",
+    captainId,
+    ownerEnvironmentId,
+    sourceThreadId: primaryThreadId,
+    receiptKey: null,
+    destinationProjection: false,
+    environmentId: ownerEnvironmentId,
+    threadId: ThreadId.make("worker"),
+    runId: RunId.make("worker-run"),
+    title: "Fixture",
+    delivery: "destination_accepted",
+    execution: "running",
+    settlement: "none",
+    statusAvailable: true,
+    pendingRequest: null,
+    updatedAt: "2026-12-08T10:00:00.000Z",
+  } satisfies Parameters<typeof duetWorkSections>[0][number];
+  const waiting = {
+    ...row,
+    cardKey: "request",
+    sourceThreadId: previous,
+    execution: "blocked",
+    pendingRequest: { id: RuntimeRequestId.make("decision"), kind: "user_input" },
+  } as const;
+  const result = {
+    ...row,
+    cardKey: "result",
+    execution: "completed",
+    settlement: "result_produced",
+  } as const;
+  const approved = { ...result, cardKey: "approved", settlement: "reviewed" } as const;
+  const integrated = { ...result, cardKey: "integrated", settlement: "integrated" } as const;
+  const noResult = { ...result, cardKey: "no-result", settlement: "none" } as const;
+  const offline = { ...waiting, cardKey: "offline", statusAvailable: false };
+  const incomplete = { ...result, cardKey: "incomplete", statusAvailable: false };
+  const blocked = { ...waiting, cardKey: "blocked", pendingRequest: null };
+  const elsewhere = { ...row, sourceThreadId: ThreadId.make("unrelated") };
+  const directHandoff = { ...row, id: "peer:fixture" };
+  // A Codex question can outlive its run, and a result can be recorded before the run asks.
+  const finishedAsking = {
+    ...waiting,
+    cardKey: "finished-asking",
+    execution: "completed",
+    updatedAt: "2026-12-08T09:59:00.000Z",
+  } as const;
+  const resultAsking = {
+    ...finishedAsking,
+    cardKey: "result-asking",
+    settlement: "result_produced",
+    updatedAt: "2026-12-08T09:58:00.000Z",
+  } as const;
+  const queued = {
+    ...row,
+    cardKey: "queued",
+    execution: "queued",
+    delivery: "source_queued",
+    updatedAt: "2026-12-08T10:01:00.000Z",
+  } as const;
+
+  expect(
+    duetWorkSections(
+      [
+        elsewhere,
+        directHandoff,
+        waiting,
+        result,
+        row,
+        approved,
+        integrated,
+        noResult,
+        blocked,
+        offline,
+        incomplete,
+        finishedAsking,
+        resultAsking,
+        queued,
+      ],
+      { primaryThreadId, earlierThreadIds: [previous] },
+    ),
+  ).toEqual({
+    needsYou: [waiting, finishedAsking, resultAsking],
+    working: [queued, row],
+    review: [result],
+    blocked: [blocked, offline, incomplete],
+    recent: [approved, integrated, noResult],
   });
 });

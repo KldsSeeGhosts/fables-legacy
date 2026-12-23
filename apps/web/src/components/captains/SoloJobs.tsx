@@ -155,7 +155,7 @@ function JobCards({
   });
 }
 
-function SoloRow({
+export function SoloRow({
   row,
   parent,
   agent,
@@ -205,13 +205,23 @@ function SoloRow({
   );
 }
 
-function SoloResult({ row, parent }: { row: CaptainAssignmentCard; parent: ScopedThreadRef }) {
+export function SoloResult({
+  row,
+  parent,
+  showTitle = true,
+  includeThreadPullRequests = true,
+}: {
+  row: CaptainAssignmentCard;
+  parent: ScopedThreadRef;
+  showTitle?: boolean;
+  includeThreadPullRequests?: boolean;
+}) {
   const targets = soloReviewTargets(row, null);
   const [inspect, setInspect] = useState(false);
   const connected = useEnvironment(row.environmentId)?.connection.phase === "connected";
   return (
     <div className="space-y-1 wrap-anywhere">
-      <p>{row.title}</p>
+      {showTitle ? <p>{row.title}</p> : null}
       {row.resultPreview && <p>{row.resultPreview}</p>}
       {targets.tests?.map(({ command, outcome }) => (
         <p key={`${command}:${outcome}`}>
@@ -226,6 +236,7 @@ function SoloResult({ row, parent }: { row: CaptainAssignmentCard; parent: Scope
             parent={parent}
             row={row}
             worker={{ environmentId: row.environmentId, threadId: row.threadId }}
+            includeThreadPullRequests={includeThreadPullRequests}
           />
         ) : (
           <InlineButton onClick={() => setInspect(true)}>
@@ -240,10 +251,12 @@ function SoloReview({
   row,
   parent,
   worker,
+  includeThreadPullRequests,
 }: {
   row: CaptainAssignmentCard;
   parent: ScopedThreadRef;
   worker: ScopedThreadRef;
+  includeThreadPullRequests: boolean;
 }) {
   const detail = useQuietThreadProjection(worker);
   if (!detail) return <T>Loading…</T>;
@@ -252,7 +265,8 @@ function SoloReview({
     thread: detail.projection.thread,
     checkpoints: detail.projection.checkpoints,
   });
-  if (!targets.diffs.length && !targets.threadPullRequests.length)
+  const pullRequests = includeThreadPullRequests ? targets.threadPullRequests : [];
+  if (!targets.diffs.length && !pullRequests.length)
     return (
       <p>
         <T>No changes available</T>
@@ -268,7 +282,7 @@ function SoloReview({
           {diff.worktreePath} #{diff.toTurnCount}
         </InlineButton>
       ))}
-      {targets.threadPullRequests.map((pr) => (
+      {pullRequests.map((pr) => (
         <InlineButton
           key={pr.url}
           onClick={() =>

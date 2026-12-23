@@ -2170,6 +2170,7 @@ export function ThreadDetailsDuetSolos(props: {
   captain: Captain;
   unavailable: boolean;
   onOpenHistory: () => void;
+  onOpenWork?: () => void;
 }) {
   const gt = useGT();
   const { solos, renderSolo } = useDetailsSoloRows(props);
@@ -2206,6 +2207,16 @@ export function ThreadDetailsDuetSolos(props: {
         <div className="flex flex-col gap-1">{rows.map(renderSolo)}</div>
       )}
       <span aria-hidden className="mx-2.5 my-1 h-px bg-(--details-group-line,var(--border))" />
+      {props.onOpenWork ? (
+        <ThreadDetailsControl
+          part="choice"
+          tone="muted"
+          disabled={props.unavailable}
+          onClick={props.onOpenWork}
+        >
+          <span className="min-w-0 flex-1 truncate">{gt`Work`}</span>
+        </ThreadDetailsControl>
+      ) : null}
       <ThreadDetailsControl
         part="choice"
         tone="muted"

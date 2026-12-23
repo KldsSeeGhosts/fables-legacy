@@ -18,6 +18,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
+import { useAtomValue } from "@effect/atom-react";
 import { useSoloInbox } from "../../state/soloInbox";
 import { useReviewSolo } from "./useReviewSolo";
 import SoloCheckpointPanel from "./SoloCheckpointPanel";
@@ -117,16 +118,28 @@ vi.mock("../../state/threads", () => ({
   },
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: (command: unknown) => command }));
-vi.mock("./captainsDirectory", () => ({ useCaptainAssignmentsAtom: () => assignmentsAtom }));
+vi.mock("./captainsDirectory", () => ({
+  useCaptainAssignmentsAtom: () => assignmentsAtom,
+  useCaptainAssignments: () => useAtomValue(assignmentsAtom),
+}));
+vi.mock("./useCaptain", () => ({
+  useCaptain: () => ({
+    id: captainId,
+    primaryThreadId: parent.threadId,
+    earlierThreadIds: [olderThread],
+  }),
+}));
 
 import { SoloRequestStrip } from "./SoloRequestStrip";
 import { SoloJobs } from "./SoloJobs";
+import { DuetWork } from "./DuetWork";
 
 const parent = {
   environmentId: EnvironmentId.make("duet-host"),
   threadId: ThreadId.make("captain:release:0"),
 };
 const captainId = CaptainId.make("release");
+const olderThread = ThreadId.make("captain:release:older");
 const worker = {
   environmentId: EnvironmentId.make("worker-host"),
   threadId: ThreadId.make("solo"),
@@ -680,4 +693,62 @@ it("focuses one source row from inbox and dock, locks a direct answer and restor
   );
   await expect.element(screen.getByText("Answered: Original nightly")).toBeVisible();
   await expect.element(screen.getByText("Original release?")).toBeVisible();
+});
+
+it("shows the exact prior conversation request and run diff in the Work pane", async () => {
+  const registry = AtomRegistry.make();
+  registry.set(requests, AsyncResult.success(snapshot));
+  const first = assignments.byEnvironment.get(parent.environmentId)!.get(captainId)![0]!;
+  registry.set(assignmentsAtom, {
+    ...assignments,
+    byEnvironment: new Map([
+      [
+        parent.environmentId,
+        new Map([
+          [
+            captainId,
+            [
+              { ...first, sourceThreadId: olderThread, execution: "blocked" as const },
+              {
+                ...first,
+                cardKey: "diff",
+                execution: "completed" as const,
+                settlement: "result_produced" as const,
+                pendingRequest: null,
+                runId: RunId.make("nightly"),
+                title: "Nightly change",
+              },
+              {
+                ...first,
+                cardKey: "no-result",
+                threadId: ThreadId.make("completed"),
+                execution: "completed" as const,
+                pendingRequest: null,
+                title: "Finished check",
+              },
+            ],
+          ],
+        ]),
+      ],
+    ]),
+  });
+  await using screen = await render(
+    <RegistryContext.Provider value={registry}>
+      <DuetWork parent={parent} />
+    </RegistryContext.Provider>,
+  );
+
+  const decisions = screen.getByRole("region", { name: "Needs you" });
+  await expect.element(decisions.getByText("Which release should I prepare?")).toBeVisible();
+  const review = screen.getByRole("region", { name: "Ready to review" });
+  await expect.element(review.getByText("Nightly change")).toBeVisible();
+  await expect.element(review.getByText("Finished check")).not.toBeInTheDocument();
+  await review.getByRole("button", { name: "Review changes" }).click();
+  await expect.element(review.getByRole("button", { name: "/release/nightly #2" })).toBeVisible();
+  await expect.element(review.getByText("/release/nightly #3")).not.toBeInTheDocument();
+  await expect
+    .element(
+      screen.getByRole("region", { name: "Recent" }).getByText("Finished, no result recorded"),
+    )
+    .toBeVisible();
 });
