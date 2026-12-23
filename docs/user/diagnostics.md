@@ -34,3 +34,25 @@ t3 trace summary --since 2h --limit 50
 ```
 
 Pass `--base-dir <path>` (or set `T3CODE_HOME`) for a non-default data directory.
+
+## A compaction did not free as much context as expected
+
+Record the engine and model, the before/after values on the **Context compacted** activity,
+and the **Context window** after the first follow-up. These are different readings. In the Codex
+adapter the immediate after-count comes from native reset telemetry (an estimate), not the next
+model request or the compaction request's billable usage. Claude Code supplies its own
+post-compaction count when available. The cached portion of input still occupies context.
+
+From the repo, the read-only diagnostic below prints up to 12 rows for **one** thread. Pass the
+app thread ID from its link and the host's database path. Do not post the database or raw logs.
+
+```sh
+node apps/server/scripts/compaction-counts.ts /path/to/statev2.sqlite "<thread-id>"
+```
+
+The output contains counts, engine labels and timestamps, not chat or tool text. The first
+**recorded follow-up** may differ from an API sample inside the compaction turn, and it can be
+unknown if the app cannot prove it's the same native session. To include outgoing text bytes by lane on new turns, start the server with
+`T3CODE_TRACE_COMPACTION_COUNTS=1`. This is off by default and is not retroactive. Bytes from native history injection are separate from the inline
+prompt. The output does not measure provider-retained summaries, native tool schemas, or media,
+and is not a substitute for provider input-token telemetry.
