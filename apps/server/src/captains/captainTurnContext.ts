@@ -78,6 +78,8 @@ const duetWorkRules = `Respect approvals/ownership/scope/Plan mode. Run allowed 
 Solos: requested, remaining authorized edits, separate checkout/host/model, review, parallel jobs, worthwhile broad research.
 Never edit main checkout or share editing checkouts. repositories: tracked folders only. Relative paths. Commit dependencies, pass exact revision.`;
 
+const coordinateOnlyRules = `Coordinate only: delegate authorized project work, including code edits, repo investigation, and tests. Use delegate_task with isolation:"worktree" for edits. Do not open a Duet editing worktree or write to any checkout. You may plan, discuss, ask for a decision, read existing reports and evidence, and update Duet notes. Never edit a project yourself, even for a small change. Respect approvals, scope, ownership, and Plan mode.`;
+
 const coordinatorBriefing = (captain: Captain) => `
 Brief: goal first, output/ownership/exclusions, done-check.
 ${crewWaitRule[captain.reportPolicy]}
@@ -648,6 +650,7 @@ const captainBriefingSections = (
           captain.kind === "duet" &&
           section.name === "duetWorkRules" &&
           captain.coordinatorOnly &&
+          captain.delegateAllProjectWork !== true &&
           turn.full === false &&
           !changed.has("coordination")
         ) {
@@ -704,11 +707,15 @@ const captainBriefingSections = (
           requiredSection("core", core.join("\n\n"), 100),
           requiredSection(
             "duetWorkRules",
-            (captain.coordinatorOnly
-              ? duetWorkRules + coordinatorBriefing(captain)
-              : "Do your project work directly in the current workspace. Follow the project's instructions and normal approval rules.") +
+            (captain.delegateAllProjectWork === true
+              ? coordinateOnlyRules + coordinatorBriefing(captain)
+              : captain.coordinatorOnly
+                ? duetWorkRules + coordinatorBriefing(captain)
+                : "Do your project work directly in the current workspace. Follow the project's instructions and normal approval rules.") +
               "\n\nSubstantial work: captain_document_write NOTES.md (brief goal/next step/decisions/source links)." +
-              (captain.coordinatorOnly ? `\n\n${duetEditingRule(input.inlineWorkspace)}` : ""),
+              (captain.coordinatorOnly && captain.delegateAllProjectWork !== true
+                ? `\n\n${duetEditingRule(input.inlineWorkspace)}`
+                : ""),
             99,
           ),
           ...liveSections,
@@ -1123,11 +1130,13 @@ const fallbackCaptainContext = (
   const workRules =
     captain?.kind === "chorus"
       ? chorusBriefing(captain)
-      : captain !== undefined && !captain.coordinatorOnly
-        ? "Do your project work directly in the current workspace. Follow the project's instructions and normal approval rules."
-        : duetWorkRules +
-          (captain?.coordinatorOnly === true ? coordinatorBriefing(captain) : "") +
-          `\n\n${duetEditingRule(undefined)}`;
+      : captain?.delegateAllProjectWork === true
+        ? coordinateOnlyRules + coordinatorBriefing(captain)
+        : captain !== undefined && !captain.coordinatorOnly
+          ? "Do your project work directly in the current workspace. Follow the project's instructions and normal approval rules."
+          : duetWorkRules +
+            (captain?.coordinatorOnly === true ? coordinatorBriefing(captain) : "") +
+            `\n\n${duetEditingRule(undefined)}`;
   const formatted = formatCaptainSections({
     maxBytes,
     sections: [
@@ -1499,7 +1508,7 @@ export const makeReadCaptainTurnContext = Effect.gen(function* () {
     }
     const { agents, notes, handoff, memories } = storedLookup.success;
     const inlineState =
-      captain.kind === "duet" && captain.coordinatorOnly
+      captain.kind === "duet" && captain.coordinatorOnly && captain.delegateAllProjectWork !== true
         ? inlineWorkspace === undefined
           ? ({
               state: "unavailable",
@@ -1658,7 +1667,14 @@ export const makeReadCaptainTurnContext = Effect.gen(function* () {
         ? undefined
         : new Map(canonical.map(({ name, text }) => [name, briefingHash(text)] as const));
     if (sectionHashes !== undefined && captain.kind === "duet") {
-      sectionHashes.set("coordination", captain.coordinatorOnly ? captain.reportPolicy : "direct");
+      sectionHashes.set(
+        "coordination",
+        captain.delegateAllProjectWork === true
+          ? `coordinate-only:${captain.reportPolicy}`
+          : captain.coordinatorOnly
+            ? captain.reportPolicy
+            : "direct",
+      );
     }
     const plan =
       deliveryWithMeta === undefined || sectionHashes === undefined

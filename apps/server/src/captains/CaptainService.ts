@@ -409,6 +409,7 @@ const make = Effect.gen(function* () {
         avatar,
         reportPolicy,
         coordinatorOnly,
+        delegateAllProjectWork: kind === "duet" && input.delegateAllProjectWork === true,
         kind,
         scopedProjectIds,
         primaryThreadId,
@@ -466,6 +467,9 @@ const make = Effect.gen(function* () {
           avatar,
           reportPolicy: input.reportPolicy ?? current.reportPolicy,
           coordinatorOnly: input.coordinatorOnly ?? current.coordinatorOnly,
+          delegateAllProjectWork:
+            current.kind === "duet" &&
+            (input.delegateAllProjectWork ?? current.delegateAllProjectWork ?? false),
           scopedProjectIds:
             scopedProjectIds === undefined
               ? current.scopedProjectIds

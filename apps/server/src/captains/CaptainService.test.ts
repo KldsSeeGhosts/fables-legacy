@@ -405,6 +405,22 @@ it.effect("round-trips coordinatorOnly and decodes rows that omit it as false", 
         )
       `;
       assert.isFalse((yield* store.find(CaptainId.make("legacy")))?.coordinatorOnly);
+      assert.isFalse((yield* store.find(CaptainId.make("legacy")))?.delegateAllProjectWork);
+      const coordinate = yield* service.update({
+        captainId: captain.id,
+        delegateAllProjectWork: true,
+      });
+      assert.isTrue(coordinate.delegateAllProjectWork);
+      assert.isFalse(coordinate.coordinatorOnly);
+      const renamed = yield* service.update({ captainId: captain.id, name: "Renamed" });
+      assert.isTrue(renamed.delegateAllProjectWork);
+      assert.isTrue((yield* store.find(captain.id))?.delegateAllProjectWork);
+      const restored = yield* service.update({
+        captainId: captain.id,
+        delegateAllProjectWork: false,
+      });
+      assert.isFalse(restored.delegateAllProjectWork);
+      assert.isFalse(restored.coordinatorOnly);
     }).pipe(Effect.provide(layer));
   }),
 );
@@ -2846,6 +2862,23 @@ it.effect(
         const restricted = yield* readAfterRestart(thread, { ...delivery, usedTokens: 10_000 });
         assert.include(restricted.text, "Read-only:");
         assert.notInclude(restricted.text, "Do your project work directly");
+        yield* restricted.delivered;
+
+        yield* service.update({ captainId: captain.id, delegateAllProjectWork: true });
+        const coordinator = yield* readAfterRestart(thread, { ...delivery, usedTokens: 10_500 });
+        assert.include(coordinator.text, "Coordinate only: delegate authorized project work");
+        assert.notInclude(coordinator.text, "Run allowed focused read-only checks locally.");
+        assert.include(coordinator.text, "Brief: goal first");
+        yield* coordinator.delivered;
+        const unchangedCoordinator = yield* readAfterRestart(thread, {
+          ...delivery,
+          usedTokens: 11_000,
+        });
+        assert.strictEqual(unchangedCoordinator.text, "");
+        yield* service.update({ captainId: captain.id, delegateAllProjectWork: false });
+        const restored = yield* readAfterRestart(thread, { ...delivery, usedTokens: 11_000 });
+        assert.include(restored.text, "Run allowed focused read-only checks locally.");
+        assert.notInclude(restored.text, "Coordinate only: delegate authorized project work");
 
         // Legacy native history without captainContextDiagnostics is also detected via persisted user turns.
         const legacyNative = "native-legacy-no-diag";

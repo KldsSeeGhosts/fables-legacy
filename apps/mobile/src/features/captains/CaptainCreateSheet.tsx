@@ -40,6 +40,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { setComposerDraftText } from "../../state/use-composer-drafts";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useCaptainAvatarLabels } from "./captainAvatarLabels";
+import { CoordinateOnlyToggle } from "./CoordinateOnlyToggle";
 import { DuetCreature } from "./DuetCreature";
 import { LayeredDuetEmblem } from "./LayeredDuetEmblem";
 import { useDuetTokens } from "./useDuetTokens";
@@ -96,6 +97,9 @@ export function CaptainCreateSheet() {
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [instructions, setInstructions] = useState("");
+  const [delegateAllProjectWork, setDelegateAllProjectWork] = useState(false);
+  const canSetCoordinateOnly =
+    config?.environment?.capabilities.captainDelegateAllProjectWork === true;
   const [emblem, setEmblem] = useState<DuetEmblem>(() => pick(DUET_EMBLEM_ORDER));
   const [templateId, setTemplateId] = useState<DuetStarterTemplateId | null>(null);
   const avatar = duetAvatar(emblem);
@@ -147,6 +151,7 @@ export function CaptainCreateSheet() {
         avatar,
         scopedProjectIds,
         coordinatorOnly: true,
+        ...(canSetCoordinateOnly && delegateAllProjectWork ? { delegateAllProjectWork } : {}),
         reportPolicy: "react",
         modelSelection,
         runtimeMode:
@@ -286,6 +291,13 @@ export function CaptainCreateSheet() {
                 className={inputClass}
               />
             </View>
+            {canSetCoordinateOnly ? (
+              <CoordinateOnlyToggle
+                checked={delegateAllProjectWork}
+                disabled={saving}
+                onChange={setDelegateAllProjectWork}
+              />
+            ) : null}
             <View className="gap-1">
               <Text accessibilityRole="header" className="font-t3-medium text-sm text-foreground">
                 {gt`Where it works`}
@@ -312,6 +324,7 @@ export function CaptainCreateSheet() {
                     disabled={saving}
                     onPress={() => {
                       setSelected(id);
+                      setDelegateAllProjectWork(false);
                       setProjectIds([]);
                       setError(null);
                     }}

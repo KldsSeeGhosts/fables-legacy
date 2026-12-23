@@ -1,3 +1,4 @@
+import { CoordinateOnlyToggle } from "./CoordinateOnlyToggle";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -102,6 +103,9 @@ export function CaptainEditorDialog({
     captain?.reportPolicy ?? "react",
   );
   const [coordinatorOnly, setCoordinatorOnly] = useState(captain?.coordinatorOnly ?? true);
+  const [delegateAllProjectWork, setDelegateAllProjectWork] = useState(
+    captain?.delegateAllProjectWork ?? false,
+  );
   const [scopedProjectIds, setScope] = useState<ReadonlyArray<ProjectId>>(
     captain?.scopedProjectIds ?? [],
   );
@@ -111,6 +115,8 @@ export function CaptainEditorDialog({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const canSetCoordinateOnly =
+    !isChorus && config?.environment?.capabilities.captainDelegateAllProjectWork === true;
   const canCreate = useAtomValue(serverEnvironment.createCaptain.permissionAtom(environmentId));
   const canUpdate = useAtomValue(serverEnvironment.updateCaptain.permissionAtom(environmentId));
   const create = useAtomCommand(serverEnvironment.createCaptain, { reportFailure: false });
@@ -130,6 +136,10 @@ export function CaptainEditorDialog({
       avatar,
       scopedProjectIds: isChorus ? [] : scopedProjectIds,
       coordinatorOnly: isChorus ? true : coordinatorOnly,
+      ...(canSetCoordinateOnly &&
+      delegateAllProjectWork !== (captain?.delegateAllProjectWork ?? false)
+        ? { delegateAllProjectWork }
+        : {}),
       reportPolicy: isChorus ? ("react" as const) : reportPolicy,
     };
     setError(null);
@@ -426,10 +436,17 @@ export function CaptainEditorDialog({
                     <Switch
                       aria-label={gt`Delegate the work`}
                       checked={coordinatorOnly}
-                      disabled={saving}
+                      disabled={saving || (canSetCoordinateOnly && delegateAllProjectWork)}
                       onCheckedChange={setCoordinatorOnly}
                     />
                   </div>
+                  {canSetCoordinateOnly ? (
+                    <CoordinateOnlyToggle
+                      checked={delegateAllProjectWork}
+                      disabled={saving}
+                      onChange={setDelegateAllProjectWork}
+                    />
+                  ) : null}
                   <div className="grid gap-2">
                     <span id={`${fieldId}-report-policy`} className="text-label">
                       <T>When a delegated task finishes</T>
@@ -587,10 +604,17 @@ export function CaptainEditorDialog({
                         <Switch
                           aria-label={gt`Delegate the work`}
                           checked={coordinatorOnly}
-                          disabled={saving}
+                          disabled={saving || (canSetCoordinateOnly && delegateAllProjectWork)}
                           onCheckedChange={setCoordinatorOnly}
                         />
                       </div>
+                      {canSetCoordinateOnly ? (
+                        <CoordinateOnlyToggle
+                          checked={delegateAllProjectWork}
+                          disabled={saving}
+                          onChange={setDelegateAllProjectWork}
+                        />
+                      ) : null}
                       <CaptainScope
                         projects={projects}
                         selected={scopedProjectIds}

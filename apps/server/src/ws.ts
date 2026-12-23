@@ -2650,6 +2650,7 @@ export const layerWsRpc = (
           threadLinkMetadata: true,
           shellOlderSettled: true,
           captainDelegatedTaskHistory: true,
+          captainDelegateAllProjectWork: true,
           threadResumeCompletionMarker: true,
           threadSnapshotPagination: true,
           threadFind: true,
