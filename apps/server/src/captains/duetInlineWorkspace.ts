@@ -118,6 +118,7 @@ export const makeDuetInlineWorkspace = Effect.gen(function* () {
     if (
       captain.kind !== "duet" ||
       !captain.coordinatorOnly ||
+      captain.delegateAllProjectWork === true ||
       captain.primaryThreadId !== thread.id ||
       captain.archivedAt !== null ||
       thread.archivedAt !== null ||
@@ -206,7 +207,7 @@ export const makeDuetInlineWorkspace = Effect.gen(function* () {
     SELECT 1 FROM captains c
     JOIN orchestration_v2_projection_threads t ON t.thread_id = c.primary_thread_id
     WHERE c.id = ${captain.id} AND c.kind = 'duet' AND c.archived_at IS NULL
-      AND c.coordinator_only = 1
+      AND c.coordinator_only = 1 AND c.delegate_all_project_work = 0
       AND json_array_length(c.scoped_project_ids) = 1
       AND json_extract(c.scoped_project_ids, '$[0]') = ${project.id}
       AND t.thread_id = ${thread.id} AND t.project_id = ${project.id}
@@ -324,7 +325,8 @@ export const makeDuetInlineWorkspace = Effect.gen(function* () {
       project: Project | undefined,
       message: DuetInlineMessage | undefined,
     ): Effect.fn.Return<DuetInlineState, GitCommandError | PlatformError | SqlError> {
-      if (!captain.coordinatorOnly) return { state: "disabled" };
+      if (!captain.coordinatorOnly || captain.delegateAllProjectWork === true)
+        return { state: "disabled" };
       if (thread?.interactionMode === "plan") return unavailable("this turn is in Plan mode");
       if (
         thread === undefined ||

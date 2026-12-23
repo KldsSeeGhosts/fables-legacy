@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  type Captain,
   CommandId,
   EnvironmentId,
   type OrchestrationV2ThreadProjection,
@@ -22,6 +23,7 @@ import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
+import { CaptainStore } from "../captains/CaptainStore.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import {
   OrchestratorDispatchError,
@@ -176,7 +178,7 @@ const makeHarness = (options: HarnessOptions = {}) => {
     ) {
       return Effect.succeed(makeProjection({ ...thread, archivedAt: "2026-01-02T00:00:00.000Z" }));
     }
-    return id === threadId && thread !== null
+    return (id === threadId || id.startsWith("captain:")) && thread !== null
       ? Effect.succeed(makeProjection(thread))
       : Effect.fail(new OrchestratorProjectionError({ threadId: id }));
   });
@@ -411,6 +413,42 @@ describe("t3_worktree_handoff", () => {
       expect(harness.createWorktree).not.toHaveBeenCalled();
     });
   });
+
+  it.effect("refuses a Coordinate only Duet its own checkout, whichever mode it returns to", () =>
+    Effect.gen(function* () {
+      const duetThread = ThreadId.make("captain:maria:0");
+      for (const coordinatorOnly of [true, false]) {
+        const harness = makeHarness();
+        const service = yield* WorktreeMcpService.WorktreeMcpService.pipe(
+          Effect.provide(
+            harness.layer.pipe(
+              Layer.provide(
+                Layer.mock(CaptainStore)({
+                  findPrimary: () =>
+                    Effect.succeed({
+                      kind: "duet",
+                      coordinatorOnly,
+                      delegateAllProjectWork: true,
+                    } as Captain),
+                }),
+              ),
+            ),
+          ),
+        );
+        const exit = yield* Effect.exit(
+          service.handoff(
+            { ...harness.scope, thread: { ...harness.scope.thread!, threadId: duetThread } },
+            { branch: "duet/checkout" },
+          ),
+        );
+        expectTypedFailure(exit, {
+          code: "invalid_request",
+          message: expect.stringContaining("Coordinate only"),
+        });
+        expect(harness.createWorktree).not.toHaveBeenCalled();
+      }
+    }),
+  );
 
   it.effect("rejects an existing branch with an actionable error naming its checkout", () => {
     const harness = makeHarness({ existingBranchWorktreePath: "/elsewhere/checkout" });

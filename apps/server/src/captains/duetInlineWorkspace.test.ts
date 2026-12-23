@@ -312,6 +312,21 @@ it.live("verifies only the dedicated checkout and baseline of the active Duet th
     expect((yield* run(root, "diff", "--cached", "--name-only")).stdout).toBe("");
     expect(yield* fs.readFileString(path.join(root, "label.txt"))).toBe("Place order");
 
+    const coordinating = { ...captain, delegateAllProjectWork: true };
+    yield* sql`UPDATE captains SET delegate_all_project_work = 1 WHERE id = ${captainId}`;
+    expect(yield* isReserved(checkout)).toBe(false);
+    expect(yield* workspace.verify(coordinating, thread, project, message)).toEqual({
+      state: "disabled",
+    });
+    expect(
+      yield* workspace.prepare(coordinating, { ...thread, worktreePath: null }, project),
+    ).toMatchObject({ state: "unavailable" });
+    yield* sql`UPDATE captains SET delegate_all_project_work = 0 WHERE id = ${captainId}`;
+    expect(yield* workspace.verify(captain, thread, project, message)).toMatchObject({
+      state: "verified",
+    });
+    expect(yield* isReserved(checkout)).toBe(true);
+
     yield* emit("thread.archived", 2);
     yield* sql`
       UPDATE orchestration_v2_projection_threads SET archived_at = ${timestamp}

@@ -78,7 +78,8 @@ const duetWorkRules = `Respect approvals/ownership/scope/Plan mode. Run allowed 
 Solos: requested, remaining authorized edits, separate checkout/host/model, review, parallel jobs, worthwhile broad research.
 Never edit main checkout or share editing checkouts. repositories: tracked folders only. Relative paths. Commit dependencies, pass exact revision.`;
 
-const coordinateOnlyRules = `Coordinate only: delegate authorized project work, including code edits, repo investigation, and tests. Use delegate_task with isolation:"worktree" for edits. Do not open a Duet editing worktree or write to any checkout. You may plan, discuss, ask for a decision, read existing reports and evidence, and update Duet notes. Never edit a project yourself, even for a small change. Respect approvals, scope, ownership, and Plan mode.`;
+const coordinateOnlyRules = `Coordinate only: delegate authorized project work, including code edits, repo investigation, and tests. Use delegate_task with isolation:"worktree" for edits. Do not open a Duet editing worktree or write to any checkout. You may plan, discuss, ask for a decision, read existing reports and evidence, and update Duet notes. Never edit a project yourself, even for a small change. Respect approvals, scope, ownership, and Plan mode.
+Never share editing checkouts between Solos. repositories: tracked folders only. Relative paths. Commit dependencies, pass exact revision.`;
 
 const coordinatorBriefing = (captain: Captain) => `
 Brief: goal first, output/ownership/exclusions, done-check.

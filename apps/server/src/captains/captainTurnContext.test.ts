@@ -155,6 +155,8 @@ describe("formatCaptainBriefing", () => {
       const text = formatCaptainBriefing(input, option);
       expect(text).toContain("Coordinate only: delegate authorized project work");
       expect(text).toContain("Never edit a project yourself, even for a small change.");
+      expect(text).toContain("repositories: tracked folders only.");
+      expect(text).toContain("Commit dependencies, pass exact revision.");
       expect(text).not.toContain("Run allowed focused read-only checks locally.");
       expect(text).not.toContain("Do a small, clear edit yourself");
       expect(text).not.toContain("Do your project work directly");
