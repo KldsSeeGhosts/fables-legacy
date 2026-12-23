@@ -992,6 +992,21 @@ export function orchestrationV2RunWorkStartedAt(
 export const OrchestrationV2CaptainContextDiagnostics = Schema.Struct({
   mode: Schema.Literals(["full", "unchanged"]),
   complete: Schema.Boolean,
+  // Measured app text only; excludes provider-side history, tool schemas and media overhead.
+  promptBytes: Schema.optionalKey(
+    Schema.Struct({
+      request: NonNegativeInt,
+      duetBrief: NonNegativeInt,
+      inlineHistory: NonNegativeInt,
+      nativeHistory: NonNegativeInt,
+      sideChat: NonNegativeInt,
+      restartNote: NonNegativeInt,
+      inlineFraming: NonNegativeInt,
+      inlinePromptTotal: NonNegativeInt,
+    }),
+  ),
+  contextTokensAtStart: Schema.optionalKey(NonNegativeInt),
+  contextWindowAtStart: Schema.optionalKey(PositiveInt),
   totalBytes: NonNegativeInt,
   maxBytes: NonNegativeInt,
   sections: Schema.Array(

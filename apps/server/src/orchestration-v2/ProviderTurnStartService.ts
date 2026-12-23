@@ -34,6 +34,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -89,6 +90,7 @@ import {
 import {
   deliverContextHandoffs,
   isSlashCommandMessage,
+  measureInlinePromptBytes,
   withInlineContext,
 } from "./ContextHandoffDelivery.ts";
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
@@ -543,6 +545,9 @@ export const layer: Layer.Layer<
     const projects = yield* ProjectService.ProjectService;
     const git = Option.getOrUndefined(yield* Effect.serviceOption(GitVcsDriver.GitVcsDriver));
     const readCaptainContext = yield* makeReadCaptainTurnContext;
+    const traceCompactionCounts = yield* Config.Boolean("T3CODE_TRACE_COMPACTION_COUNTS").pipe(
+      Effect.orElseSucceed(() => false),
+    );
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
@@ -3141,6 +3146,7 @@ export const layer: Layer.Layer<
       });
       let inlineDeliveredHandoffs: ReadonlyArray<OrchestrationV2ContextHandoff> = [];
       let captainDelivery: CaptainTurnContext | undefined;
+      let captainPromptDiagnostics: OrchestrationV2CaptainContextDiagnostics | undefined;
       let promptDroppedOnTerminal = false;
       const inlineDeliveryLock = yield* Semaphore.make(1);
       const recordCaptainContextDiagnostics = Effect.fn(
@@ -3374,6 +3380,29 @@ export const layer: Layer.Layer<
           const requestText =
             turnInput.resume && prompted && userText === "" ? RESUME_PROMPT : userText;
           const text = slashCommand ? userText : withInlineContext(context, requestText);
+          const resumesWithoutPrompt = turnInput.resume && !prompted;
+          const diagnosticUsage = targetThread.contextUsage;
+          captainPromptDiagnostics =
+            captain?.diagnostics === undefined || !traceCompactionCounts
+              ? captain?.diagnostics
+              : {
+                  ...captain.diagnostics,
+                  ...(diagnosticUsage?.usedTokens === undefined
+                    ? {}
+                    : { contextTokensAtStart: diagnosticUsage.usedTokens }),
+                  ...(diagnosticUsage?.maxTokens === undefined
+                    ? {}
+                    : { contextWindowAtStart: diagnosticUsage.maxTokens }),
+                  promptBytes: measureInlinePromptBytes({
+                    sentText: resumesWithoutPrompt ? "" : text,
+                    request: resumesWithoutPrompt ? "" : requestText,
+                    duetBrief: captain.text,
+                    inlineHistory: delivery.context,
+                    nativeHistory: delivery.nativeHistoryBytes,
+                    sideChat: sideChatContext,
+                    restartNote,
+                  }),
+                };
           const operation =
             turnInput.resume && !prompted
               ? (session.resumeTurn?.({ ...resumeInput, messageId: resumeMessage.messageId }) ??
@@ -3451,8 +3480,8 @@ export const layer: Layer.Layer<
               );
             }),
           );
-          if (captain?.diagnostics !== undefined && !promptDroppedOnTerminal) {
-            yield* recordCaptainContextDiagnostics(captain.diagnostics);
+          if (captainPromptDiagnostics !== undefined && !promptDroppedOnTerminal) {
+            yield* recordCaptainContextDiagnostics(captainPromptDiagnostics);
           }
         },
         Effect.mapError((cause) =>
@@ -3637,7 +3666,7 @@ export const layer: Layer.Layer<
             )
             .pipe(
               Effect.tap(() => {
-                const diagnostics = captainDelivery?.diagnostics;
+                const diagnostics = captainPromptDiagnostics;
                 return diagnostics === undefined
                   ? Effect.void
                   : recordCaptainContextDiagnostics({

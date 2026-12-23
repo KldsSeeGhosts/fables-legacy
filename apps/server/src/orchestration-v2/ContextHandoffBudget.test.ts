@@ -28,7 +28,42 @@ import {
   historicalMessage,
 } from "@t3tools/provider-core/server/handoffBudget";
 import { projectContextHandoffForWire } from "@t3tools/shared/wireProjection";
-import { deliverContextHandoffs } from "./ContextHandoffDelivery.ts";
+import {
+  deliverContextHandoffs,
+  measureInlinePromptBytes,
+  withInlineContext,
+} from "./ContextHandoffDelivery.ts";
+
+it("accounts for assembled prompt bytes without treating them as provider tokens", () => {
+  const [duetBrief, inlineHistory, sideChat, restartNote, request] = [
+    "😀",
+    "history",
+    "聊",
+    "retry",
+    "a",
+  ];
+  const context = [inlineHistory, sideChat, restartNote, duetBrief].join("\n\n");
+  const sentText = withInlineContext(context, request);
+  const result = measureInlinePromptBytes({
+    sentText,
+    duetBrief,
+    inlineHistory,
+    sideChat,
+    restartNote,
+    request,
+    nativeHistory: 2048,
+  });
+  assert.deepEqual(result, {
+    duetBrief: 4,
+    inlineHistory: 7,
+    sideChat: 3,
+    restartNote: 5,
+    request: 1,
+    nativeHistory: 2048,
+    inlineFraming: Buffer.byteLength("\n\nUser message:\n") + 6,
+    inlinePromptTotal: Buffer.byteLength(sentText),
+  });
+});
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const decodeHandoff = Schema.decodeUnknownSync(OrchestrationV2ContextHandoff);
