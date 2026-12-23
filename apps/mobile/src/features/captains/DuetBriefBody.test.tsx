@@ -28,6 +28,8 @@ vi.mock("@react-navigation/native", () => ({
 const state = vi.hoisted(() => ({
   appearance: "light" as "light" | "dark",
   peerMessaging: false,
+  coordinateOnly: false,
+  update: vi.fn(),
   subagents: [] as OrchestrationV2Subagent[],
   nowMs: Date.parse("2026-11-25T12:00:00.000Z"),
   openThread: vi.fn(),
@@ -63,7 +65,30 @@ vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   AppTextInput: () => null,
 }));
-vi.mock("../../components/ui/Button", () => ({ Button: () => null }));
+vi.mock("../../components/ui/Button", () => ({
+  Button: (props: { label: string; onPress: () => void; disabled?: boolean }) => (
+    <button type="button" disabled={props.disabled} onClick={props.onPress}>
+      {props.label}
+    </button>
+  ),
+}));
+vi.mock("../../components/ui/ThemedSwitch", () => ({
+  ThemedSwitch: (props: {
+    accessibilityLabel: string;
+    value: boolean;
+    disabled?: boolean;
+    onValueChange: (value: boolean) => void;
+  }) => (
+    <button
+      type="button"
+      role="switch"
+      aria-label={props.accessibilityLabel}
+      aria-checked={props.value}
+      disabled={props.disabled}
+      onClick={() => props.onValueChange(!props.value)}
+    />
+  ),
+}));
 vi.mock("../../components/ui/Dialog", () => ({
   alert: () => undefined,
   confirm: () => undefined,
@@ -81,8 +106,15 @@ vi.mock("../../state/environments", () => ({
 }));
 vi.mock("../../state/entities", () => ({
   useEnvironmentServerConfig: () =>
-    state.peerMessaging
-      ? { environment: { capabilities: { captainPeerMessaging: true } } }
+    state.peerMessaging || state.coordinateOnly
+      ? {
+          environment: {
+            capabilities: {
+              captainPeerMessaging: state.peerMessaging,
+              captainDelegateAllProjectWork: state.coordinateOnly,
+            },
+          },
+        }
       : undefined,
   useProject: () => undefined,
   useProjects: () => [],
@@ -108,7 +140,7 @@ vi.mock("../../state/threads", () => ({
   threadEnvironment: { interruptTurn: {} },
 }));
 vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: () => [() => undefined, {}],
+  useAtomCommand: () => state.update,
 }));
 vi.mock("../../state/peerLinks", () => ({ useLinkedEnvironments: () => new Map() }));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
@@ -177,7 +209,7 @@ vi.mock("./useDuetSolos", () => ({
 vi.mock("./useDuetTokens", () => ({ useDuetTokens: () => ({}), useDuetDetailsSky: () => ({}) }));
 
 import { chorusSkyColors } from "./chorusSky";
-import { DuetBriefBody, DuetProfileLineage } from "./DuetBriefBody";
+import { DuetBriefBody, DuetProfileEditor, DuetProfileLineage } from "./DuetBriefBody";
 import { DuetDetailsSolos } from "./DuetDetailsSolos";
 
 const environmentId = EnvironmentId.make("duet-env");
@@ -393,4 +425,34 @@ it("rings the Chorus emblem in its own sky and leaves the Duet's emblem plain", 
   const ring = chorusSkyColors("light").ring;
   expect(renderMarkup(agentWorkThread, chorus)).toContain(ring);
   expect(renderMarkup(agentWorkThread)).not.toContain(ring);
+});
+
+it("persists the separate Coordinate only preference from the mobile profile editor", async () => {
+  state.coordinateOnly = true;
+  state.update.mockReset().mockResolvedValue({ _tag: "Success" });
+  const element = document.createElement("div");
+  const root = createRoot(element);
+  try {
+    await act(() =>
+      root.render(<DuetProfileEditor captain={captain} environmentId={environmentId} editable />),
+    );
+    const toggle = element.querySelector<HTMLButtonElement>(
+      '[role="switch"][aria-label="Coordinate only"]',
+    )!;
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await act(() => toggle.click());
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    await act(() => {
+      Array.from(element.querySelectorAll("button"))
+        .find((button) => button.textContent === "Save")!
+        .click();
+    });
+    expect(state.update).toHaveBeenCalledWith({
+      environmentId,
+      input: { captainId: captain.id, delegateAllProjectWork: true },
+    });
+  } finally {
+    state.coordinateOnly = false;
+    await act(() => root.unmount());
+  }
 });

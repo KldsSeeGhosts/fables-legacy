@@ -410,6 +410,7 @@ export const McpToolUseCase = Schema.Struct({
           Schema.Struct({ id: Contracts.ProjectId, title: Schema.String }),
         ),
         inlineState: Schema.optional(Schema.Literals(["prepare", "unavailable"])),
+        delegateAllProjectWork: Schema.optional(Schema.Boolean),
         instructions: Schema.optional(Schema.String),
         compactRefresh: Schema.optional(Schema.Boolean),
         compacted: Schema.optional(Schema.Boolean),
@@ -559,6 +560,9 @@ const duetCaptainBriefing = (setup: McpToolUseCase["setup"]["duetBriefing"]) => 
         ...coordinatorCaptain,
         instructions: setup?.instructions ?? "",
         scopedProjectIds: projects.map(({ id }) => id),
+        ...(setup?.delegateAllProjectWork === undefined
+          ? {}
+          : { delegateAllProjectWork: setup.delegateAllProjectWork }),
       },
       projects,
       memories: [],

@@ -131,6 +131,45 @@ describe("formatCaptainBriefing", () => {
     expect(coordinated).toContain("Relative paths");
   });
 
+  it("keeps Coordinate only across cold, changed, and compact briefings without the old inline rule", () => {
+    const verified = {
+      state: "verified",
+      path: "/fixture/worktree",
+      branch: "duet-fixture",
+      baseCommit: "a".repeat(40),
+    } as const;
+    const input = {
+      captain: { ...captain, coordinatorOnly: true, delegateAllProjectWork: true },
+      projects: [],
+      memories: [],
+      agents: "",
+      notes: "Decision: keep fixture work.",
+      inlineWorkspace: verified,
+    };
+    const options = [
+      undefined,
+      { changed: new Set(["duetWorkRules", "coordination"]), full: false },
+      { changed: new Set<string>(), compactRefresh: true, full: false },
+    ];
+    for (const option of options) {
+      const text = formatCaptainBriefing(input, option);
+      expect(text).toContain("Coordinate only: delegate authorized project work");
+      expect(text).toContain("Never edit a project yourself, even for a small change.");
+      expect(text).toContain("repositories: tracked folders only.");
+      expect(text).toContain("Commit dependencies, pass exact revision.");
+      expect(text).not.toContain("Run allowed focused read-only checks locally.");
+      expect(text).not.toContain("Do a small, clear edit yourself");
+      expect(text).not.toContain("Do your project work directly");
+      expect(text).not.toContain(verified.path);
+      expect(Buffer.byteLength(text, "utf8")).toBeLessThan(DUET_CONTEXT_MAX_BYTES);
+    }
+    const mixed = formatCaptainBriefing({
+      ...input,
+      captain: { ...input.captain, delegateAllProjectWork: false },
+    });
+    expect(mixed).toContain("Do a small, clear edit yourself");
+  });
+
   it("keeps UTF-8 prefixes of oversized one-line instructions and notes", () => {
     const line = "語".repeat(3000);
     const input = {

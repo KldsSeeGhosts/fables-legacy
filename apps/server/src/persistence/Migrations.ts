@@ -179,6 +179,7 @@ import Migration0163 from "./Migrations/163_DuetInlineEditsStandard.ts";
 import Migration0164 from "./Migrations/164_DropUnusedNodeAndTurnItemIndexes.ts";
 import Migration0165 from "./Migrations/165_EffectClaimIndex.ts";
 import Migration0166 from "./Migrations/166_CaptainBriefingDeliveries.ts";
+import Migration0167 from "./Migrations/167_CaptainCoordinateOnly.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -348,6 +349,7 @@ const migrationEntries = [
   [164, "DropUnusedNodeAndTurnItemIndexes", Migration0164],
   [165, "EffectClaimIndex", Migration0165],
   [166, "CaptainBriefingDeliveries", Migration0166],
+  [167, "CaptainCoordinateOnly", Migration0167],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

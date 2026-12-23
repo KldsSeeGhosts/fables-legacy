@@ -186,6 +186,12 @@ const make = Effect.gen(function* () {
             .findPrimary(scope.thread.threadId)
             .pipe(asOperationFailed("Unable to read the Duet profile"))
         : undefined;
+    if (captain?.kind === "duet" && captain.delegateAllProjectWork === true) {
+      return yield* failure(
+        "invalid_request",
+        'This Duet is set to Coordinate only, so it has no editing checkout. Use delegate_task with isolation "worktree".',
+      );
+    }
     if (previousPath !== null && !(captain?.kind === "duet" && captain.coordinatorOnly)) {
       return yield* alreadyInWorktree(previousPath);
     }
