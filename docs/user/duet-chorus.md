@@ -14,6 +14,8 @@ To go back to the full Duets and Threads layout, turn off **Duet navigation** in
 
 In a Duet or Chorus conversation on web and desktop, the right panel button opens the Profile. Drag its divider to resize it. Its Activity tab lists the Solos at work, with the last day's finished ones folded below them, and the Duet's scheduled routines and recap. **History** next to Solos lists every Solo the Duet has started, archived ones included. To give the Duet more work, send it a message; while it is busy, the message waits in its queue.
 
+Open **Work** beside the Duet name on desktop or web, or from the Solos section of its profile on mobile. It groups queued and running Solos, requests that need your answer, and results ready to review, including work from earlier conversations. Open the Solo for its full conversation and evidence. Work shows recent updates, not the full archive; use **History** for older tasks.
+
 Below the message input, the composer shows the conversation's machine and workspace and lets you choose its model, reasoning effort, and permissions where supported. Once a conversation starts, its machine is fixed. Use the mic to dictate and Stop to interrupt active work.
 
 In the Duet shell, **New tab** in the conversation header opens the standard launcher beside your conversation. Its tools belong to the conversation you opened it from. Choosing Terminal opens it below the composer. Press ⌘J on macOS or Ctrl+J on Windows and Linux to hide the terminal and bring back its running sessions.

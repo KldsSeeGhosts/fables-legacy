@@ -37,6 +37,7 @@ import {
 } from "./DuetBriefBody";
 import { DuetDetailsLeaveContext } from "./duet-details-navigation";
 import { DuetDetailsBand } from "./DuetDetailsBand";
+import { DuetWork } from "./DuetWork";
 import { ProfileCard, ProfileRow } from "./DuetProfileRows";
 import { duetProfileWorkspaceMenuAtom, DuetProfileRoundButton } from "./DuetProfileChrome";
 import { useCaptainEnvironments } from "./useCaptainsDirectory";
@@ -45,7 +46,7 @@ import { useDuetTokens } from "./useDuetTokens";
 // This stack installs its own iOS pop-gesture delegate so the profile can draw its headers.
 const ProfileStack = createNativeStackNavigator<{ Profile: undefined; Lineage: undefined }>();
 
-export type CaptainProfilePage = "library" | "edit";
+export type CaptainProfilePage = "library" | "edit" | "work";
 
 export type DuetDetailsPage = {
   readonly page: CaptainProfilePage | "history";
@@ -172,7 +173,9 @@ export function CaptainBriefSheet({
       ? libraryTitle
       : page === "edit"
         ? gt`Edit profile`
-        : gt({ context: "noun, a Duet's profile" })`Profile`;
+        : page === "work"
+          ? gt`Work`
+          : gt({ context: "noun, a Duet's profile" })`Profile`;
   const unavailable = readDenied
     ? gt`You cannot read Duets in this environment.`
     : !hostAvailable
@@ -227,6 +230,7 @@ export function CaptainBriefSheet({
             onOpenLibrary={(focus) => push("library", focus)}
             onEdit={() => push("edit")}
             onOpenLineage={onOpenHistory}
+            onOpenWork={() => push("work")}
             closeSheet={closeSheet}
             providerAgents={providerAgents}
           />
@@ -363,6 +367,12 @@ export function CaptainBriefSheet({
               name={captain.name}
               captain={captain}
               document={document}
+            />
+          ) : page === "work" ? (
+            <DuetWork
+              parent={scopeThreadRef(environmentId, captain.primaryThreadId)}
+              captain={captain}
+              available={canRead && hostAvailable}
             />
           ) : page === "edit" ? (
             <DuetProfileEditor

@@ -264,6 +264,61 @@ export function soloJobGroups(assignments: ReadonlyArray<CaptainAssignmentCard>)
   return jobs;
 }
 
+export function duetWorkSections(
+  assignments: ReadonlyArray<CaptainAssignmentCard>,
+  captain: Pick<Captain, "primaryThreadId" | "earlierThreadIds">,
+) {
+  const sections = {
+    needsYou: [] as CaptainAssignmentCard[],
+    working: [] as CaptainAssignmentCard[],
+    review: [] as CaptainAssignmentCard[],
+    blocked: [] as CaptainAssignmentCard[],
+    recent: [] as CaptainAssignmentCard[],
+  };
+  const conversations = new Set([captain.primaryThreadId, ...captain.earlierThreadIds]);
+  const ordered = assignments
+    .filter(
+      (row) =>
+        row.sourceThreadId !== null &&
+        conversations.has(row.sourceThreadId) &&
+        (row.id.startsWith("solo:") || row.id.startsWith("task:")),
+    )
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  for (const row of ordered) {
+    const state = captainAssignmentState(row);
+    if (
+      row.pendingRequest !== null &&
+      row.threadId !== null &&
+      row.statusAvailable &&
+      (state === "blocked" || state === "running" || state === "destination_accepted")
+    ) {
+      sections.needsYou.push(row);
+    } else if (
+      state === "source_queued" ||
+      state === "destination_accepted" ||
+      state === "running"
+    ) {
+      sections.working.push(row);
+    } else if (
+      state === "result_produced" &&
+      row.statusAvailable &&
+      row.execution === "completed"
+    ) {
+      sections.review.push(row);
+    } else if (
+      state === "blocked" ||
+      state === "unknown" ||
+      state === "changes_requested" ||
+      state === "result_produced"
+    ) {
+      sections.blocked.push(row);
+    } else {
+      sections.recent.push(row);
+    }
+  }
+  return sections;
+}
+
 export function soloReviewTargets(
   assignment: CaptainAssignmentSummary,
   worker: {

@@ -339,6 +339,7 @@ it("moves a finished Solo directly to History and opens its result the same day"
         closeSheet={() => {}}
       />,
     );
+  const openWork = vi.fn();
   const renderSolos = () =>
     act(() =>
       root.render(
@@ -347,6 +348,7 @@ it("moves a finished Solo directly to History and opens its result the same day"
           captain={captain}
           hostAvailable
           onOpenHistory={openHistory}
+          onOpenWork={openWork}
         />,
       ),
     );
@@ -358,6 +360,8 @@ it("moves a finished Solo directly to History and opens its result the same day"
     expect(container.textContent).toContain("Working 4m");
     expect(container.textContent).not.toMatch(/Today|Lint/);
     expect(container.querySelector('[aria-label="History, 2"]')).not.toBeNull();
+    await act(() => container.querySelector<HTMLButtonElement>('[aria-label="Work"]')!.click());
+    expect(openWork).toHaveBeenCalledTimes(1);
 
     state.subagents = [solo("Build", "completed"), solo("Lint", "completed")];
     await renderSolos();

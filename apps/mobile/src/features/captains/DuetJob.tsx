@@ -59,7 +59,7 @@ export function DuetJob({
     <View key={key} className="my-2">
       <DuetRequestCard>
         {rows.map((row) => (
-          <SoloRow
+          <DuetJobSoloRow
             key={row.cardKey}
             row={row}
             parent={parent}
@@ -78,14 +78,16 @@ export function DuetJob({
   ));
 }
 
-function SoloRow({
+export function DuetJobSoloRow({
   row,
   parent,
   uniqueThread,
+  includeThreadPullRequests = true,
 }: {
   row: CaptainAssignmentCard;
   parent: ScopedThreadRef;
   uniqueThread: boolean;
+  includeThreadPullRequests?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -195,7 +197,7 @@ function SoloRow({
         {shell?.worktreePath && runId && row.execution === "completed" && !target?.linked ? (
           <DuetRequestPill compact label={gt`Review diff`} onPress={showDiff} />
         ) : null}
-        {review.threadPullRequests.map((pr) => (
+        {(includeThreadPullRequests ? review.threadPullRequests : []).map((pr) => (
           <DuetRequestPill
             key={pr.url}
             compact

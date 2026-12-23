@@ -8,6 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
   ArchiveIcon,
+  BriefcaseBusinessIcon,
   ArchiveRestoreIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -74,6 +75,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "../ui/menu";
+import { Button } from "../ui/button";
 import { Text } from "../ui/text";
 import { toastManager } from "../ui/toast";
 import { useDuetThreadStatus } from "./DuetThreadStatus";
@@ -321,6 +323,10 @@ export function CaptainHeaderTitleMenu({
               <Settings2Icon aria-hidden />
               <T>Customize Duet</T>
             </MenuItem>
+            <MenuItem onClick={() => openThreadDetails(threadRef, "work")}>
+              <BriefcaseBusinessIcon aria-hidden />
+              <T>Work</T>
+            </MenuItem>
             <MenuSeparator />
             <MenuItem disabled={!canUpdate || pending} onClick={() => setRenaming(true)}>
               <PencilIcon aria-hidden />
@@ -377,6 +383,16 @@ export function CaptainHeaderTitleMenu({
           </MenuPopup>
         </Menu>
       )}
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        className="shrink-0"
+        aria-label={gt({ context: "Duet work sidebar" })`Work`}
+        title={gt({ context: "Duet work sidebar" })`Work`}
+        onClick={() => openThreadDetails(threadRef, "work")}
+      >
+        <BriefcaseBusinessIcon aria-hidden />
+      </Button>
       {profile.editing !== null || profile.error !== null || profile.confirmDelete ? (
         <CaptainProfileDialogs profile={profile} />
       ) : null}

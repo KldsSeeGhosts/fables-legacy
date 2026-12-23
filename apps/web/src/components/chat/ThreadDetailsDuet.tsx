@@ -44,7 +44,7 @@ import {
 } from "../captains/CaptainBriefPanel";
 import { CaptainMorningBriefControl, captainMorningBriefTask } from "../captains/CaptainDigest";
 import { captainMorningBriefTaskId } from "../captains/captainMorningBrief";
-import { openSoloHistory } from "./threadDetailsTab";
+import { openSoloHistory, openThreadDetails } from "./threadDetailsTab";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -82,6 +82,7 @@ export function ThreadDetailsDuet({
         captain={captain}
         unavailable={unavailable}
         onOpenHistory={() => openSoloHistory(threadRef)}
+        onOpenWork={() => openThreadDetails(threadRef, "work")}
       />
       {unavailable ? null : (
         <ThreadAutomationsPanel
